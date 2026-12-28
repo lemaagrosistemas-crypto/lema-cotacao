@@ -1135,7 +1135,7 @@ if((LOCAL||LOCALG)&&!window.claude){
  const cb={},keep=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const emit=n=>(cb[n]||[]).forEach(f=>f({docs:Object.entries(st).filter(([k])=>k.split('/')[0]===n).map(([k,v])=>({id:k.split('/')[1],data:()=>v}))}));
  const NV=D.nuvem&&D.nuvem.url?{...D.nuvem}:null;let puxando=false,enviando=false;
- const FB=!!(NV&&NV.fb&&window.FBX);let fbNome='',gT=null;const ctxFB=()=>({papel:LOCALG?'gestor':'vend',nome:fbNome||vend[me]||''});if(FB&&LOCALG&&FBX.logado()&&st._chave==='fb')NV.chave='fb';
+ const FB=!!(NV&&NV.fb&&window.FBX);let fbNome='',gT=null;const ctxFB=()=>({papel:LOCALG?'gestor':'vend',nome:fbNome||vend[me]||''});if(FB&&LOCALG&&FBX.logado()&&st._chave==='fb')NV.chave='fb';if(FB&&!st._fbIni){st._ds='';st._fbIni=1;if(!LOCALG&&st._chave&&!FBX.logado())delete st._chave;keep()}
  const gMarca=p=>{if(!FB||!LOCALG||puxando||!FBX.GK.test(p))return;st._gPend=1;clearTimeout(gT);gT=setTimeout(()=>NUV&&NUV.enviar(),2500)};
  if(NV&&!NV.chave&&st._chave)NV.chave=st._chave;
  if(NV){if(!st._dev)st._dev=Math.random().toString(36).slice(2,10)+Date.now().toString(36);st._fila=st._fila||{};
@@ -1284,6 +1284,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 28/12 09:00 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 28/12 09:43 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
