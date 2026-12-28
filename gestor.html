@@ -171,6 +171,7 @@ body.mtq{overflow:hidden}
 .mtPerI{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0}.mtPerI label{margin-top:0!important}.mtPerI input{max-width:200px}.mtLeg{margin-top:8px;color:#e8e2c6!important}.mtLeg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:middle}.mtLeg i:first-child{margin-left:0}.mtPed{color:#e8e2c6;font-weight:400}.mtPend{color:#ffcf6b;font-weight:700}.mtMes{margin-top:12px}.mtMes .mtT input{max-width:150px}.mtT tr.mtAtual td{background:#1f4d2b}
 .mtMes .mtAct button{background:#e8b02a;border-color:#e8b02a;color:#1b1404}
 .ovl>form{background:#14351f!important;border:2px solid #e8b02a}.ovl>form,.ovl>form p,.ovl>form b,.ovl>form label,.ovl>form span,.ovl>form small{color:#fff!important}.ovl>form input{background:#0f2a17!important;color:#fff!important;border:2px solid #4c7a58!important}.ovl>form input::placeholder{color:#cfe3d3}.ovl>form button,.ovl>form a.bt{background:#e8b02a!important;border-color:#e8b02a!important;color:#1b1404!important}
+#avPop .avz{background:transparent;border:0;padding:0;margin:0}#avPop .avz h2{color:#e8b02a!important}#avPop .avR{border-top:1px solid #4c7a58;padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}#avPop .avR small{display:block}.ovl>form button[data-avdok]{background:#b3261e!important;color:#fff!important;border-color:#b3261e!important}
 </style>
  <section id="vEd" hidden></section>
 </main>
@@ -839,7 +840,11 @@ const aVencer=()=>meus().filter(q=>!q.pedidoNum&&ABERTA.includes(q.status)&&q.va
 function avisosHTML(){const L=aVencer();if(!L.length)return '';
  return `<div class="avz"><h2>⚠ ${L.length===1?'1 cotação chegou':L.length+' cotações chegaram'} ao 7º dia útil</h2><p>A cotação vale 7 dias úteis. Prosseguir com a cotação (vale mais 7 dias úteis) ou excluir?</p>
  ${L.map(q=>`<div class="avR"><span><b>${esc(up(q.clienteNome))}</b><small>${gest()?'Vendedor: '+esc(vNm(q.vendedorId))+' · ':''}Cotação ${esc(q.num||'')} · ${brl(tot(q))} · ${q.valid<hoje()?'venceu em':'vence hoje,'} ${dBR(q.valid)}</small></span><span class="acts"><button type="button" data-avo="${esc(q.id)}">Abrir</button><button type="button" class="pri" data-avp="${esc(q.id)}">Prosseguir</button>${avDel===q.id?`<button type="button" data-avdok="${esc(q.id)}" style="background:#b3261e;color:#fff;border-color:#b3261e">Confirmar exclusão</button><button type="button" data-avdx="1">Cancelar</button>`:`<button type="button" data-avd="${esc(q.id)}">Excluir cotação</button>`}</span></div>`).join('')}</div>`}
-document.addEventListener('click',async e=>{const b=e.target.closest('#vAv button');if(!b)return;
+let avPopX=0;
+function avPopUpd(){const L=aVencer();let o=$('#avPop');if(!L.length){if(o)o.remove();return}if(!o&&(L.length<=avPopX||(ed&&!$('#vEd').hidden)))return;if(!o){o=document.createElement('div');o.id='avPop';o.className='ovl';document.body.appendChild(o)}o.innerHTML=`<form onsubmit="return false" style="max-height:88vh;overflow:auto;max-width:560px">${avisosHTML()}<button type="button" data-avx="1" style="width:100%;margin-top:12px;min-height:46px">Ver depois</button></form>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('#vAv button, #avPop button');if(!b)return;
+ if(b.dataset.avx){avPopX=aVencer().length;const o=$('#avPop');if(o)o.remove();return}
+ if(b.dataset.avo&&$('#avPop')){avPopX=aVencer().length;$('#avPop').remove()}
  if(b.dataset.avo){const q=cots.find(x=>x.id===b.dataset.avo);if(q)abrir(q);return}
  if(b.dataset.avd){avDel=b.dataset.avd;render();return}
  if(b.dataset.avdx){avDel=null;render();return}
@@ -940,7 +945,7 @@ function show(v){
 }
 function render(){
  kpis();
- {const av=$('#vAv');if(av)av.innerHTML=(ed&&!$('#vEd').hidden)||tab==='ped'||(tab==='pro'&&!gest())?'':metaMini()+avisosHTML()}
+ {const av=$('#vAv');if(av)av.innerHTML=(ed&&!$('#vEd').hidden)||tab==='ped'||(tab==='pro'&&!gest())?'':metaMini()+avisosHTML();try{avPopUpd()}catch(_){}}
  if(ed&&!$('#vEd').hidden)return;
  const a=document.activeElement,keep=a&&a.id&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT')?{id:a.id,s:a.selectionStart}:null;
  const inForm=a&&a.closest&&a.closest('form');if(inForm||(a&&(a.id==='ceI'||a.id==='vtrN')))return;
@@ -1121,7 +1126,7 @@ tab='cot';
 show(tab);
 async function loadNames(){if(!user)return;const ids=[...new Set([me,...cots.map(q=>q.vendedorId),...clis.map(c=>c.vendedorId)].filter(Boolean))].filter(i=>!(i in names));if(!ids.length)return;names={...names,...Object.fromEntries(ids.map(i=>[i,'']))};try{const ps=await user.profiles(ids);for(const i of ids)names[i]=ps?.[i]?.name||''}catch(_){}render()}
 if((LOCAL||LOCALG)&&!window.claude){
- const D=window.__LEMA_LOCAL__,K=LOCALG?'lema-cotacao-gestor':'lema-cotacao-vendedor';let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ const D=window.__LEMA_LOCAL__,K=(LOCALG?'lema-cotacao-gestor':'lema-cotacao-vendedor')+(D.nuvem&&D.nuvem.fb&&location.protocol==='file:'?'-basenova':'');let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
  const tem=Object.keys(st).some(k=>k.startsWith('produtos/'));
  if(!LOCALG||!tem||(D.gerado&&st._gerado!==D.gerado)){for(const k of Object.keys(st))if(k.startsWith('produtos/')||k==='config/geral')delete st[k];delete st._gV;
   const dg=String(D.gerado||'').slice(0,10),nv=t=>!LOCALG&&st._tabP&&st._tabP[t]&&(!(D.P||[]).length||String((st._tabV||{})[t]||'').slice(0,10)>=dg);
@@ -1279,6 +1284,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 26/12 11:25 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 28/12 09:00 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
