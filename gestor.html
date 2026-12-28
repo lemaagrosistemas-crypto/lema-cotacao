@@ -243,7 +243,7 @@ const hoje=()=>ymd(new Date());
 const pD=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):new Date()};
 const addD=(s,n)=>{const d=pD(s);d.setDate(d.getDate()+n);return ymd(d)};
 const addU=(s,n)=>{const d=pD(s);while(n>0){d.setDate(d.getDate()+1);const w=d.getDay();if(w&&w<6)n--}return ymd(d)};
-const VAL=7,RET=4;
+const VAL=7,RET=4,PRORR=2;
 const isoBR=v=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v||'').trim());if(!m)return '';const d=new Date(+m[3],m[2]-1,+m[1]);return d.getDate()==+m[1]&&d.getMonth()==m[2]-1?ymd(d):''};
 const fDt=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,8);return d.length>4?d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4):d.length>2?d.slice(0,2)+'/'+d.slice(2):d};
 const fTel=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length>11&&d.startsWith('55'))d=d.slice(2);d=d.slice(0,11);if(!d)return '';if(d.length<3)return '('+d;const a=d.slice(0,2),r=d.slice(2);if(!r)return '('+a+') ';const k=r.length>8?5:4;return `(${a}) ${r.length>k?r.slice(0,k)+'-'+r.slice(k):r}`};
@@ -695,7 +695,7 @@ $('#vEd').addEventListener('click',async e=>{const b=e.target.closest('button,a'
  if(b.id==='eCotX'){sync();if(!ed.itens.some(i=>i.pid&&nm(i.qtd)>0)){$('#eEr').textContent='Informe o volume dos produtos.';return}if(excesso(ed).length){$('#eEr').textContent='Há produto com volume acima do estoque.';return}
   const ok=await salvar(null,'Cotação gerada em Excel');if(ok){drawEd();baixarPedido('cot')}return}
  if(b.id==='eReab'){const ok=await salvar('rascunho','Cotação reaberta',{motivo:''});if(ok)drawEd();return}
- if(b.id==='eDup'){sync();const n=clone(ed);n.id=null;n.num=proxNum();n.status='rascunho';n.hist=[];n.data=hoje();n.valid=addU(hoje(),VAL);n.retorno=addU(hoje(),RET);delete n.criado;delete n.enviada;delete n.motivo;delete n.motivoG;n.itens.forEach(i=>{delete i.precoAprov;delete i.aprovVenc});abrir(null);Object.assign(ed,n);ed.itens.forEach(it=>{it.desc=vIn(desc(it))});drawEd();aviso('Cópia criada. Grave para salvar.');return}
+ if(b.id==='eDup'){sync();const n=clone(ed);n.id=null;n.num=proxNum();n.status='rascunho';n.hist=[];delete n.prorr;n.data=hoje();n.valid=addU(hoje(),VAL);n.retorno=addU(hoje(),RET);delete n.criado;delete n.enviada;delete n.motivo;delete n.motivoG;n.itens.forEach(i=>{delete i.precoAprov;delete i.aprovVenc});abrir(null);Object.assign(ed,n);ed.itens.forEach(it=>{it.desc=vIn(desc(it))});drawEd();aviso('Cópia criada. Grave para salvar.');return}
  if(b.id==='eDel'){if(arm!=='del'){arm='del';acts();return}arm=null;try{await db.doc('cotacoes/'+ed.id).delete();ed=null;show(tab);aviso('Cotação excluída')}catch(err){$('#eEr').textContent='Não foi possível excluir: '+(err?.message||err)}return}
 });
 
@@ -839,11 +839,13 @@ async function gerarProgVendedor(){
 $('#impF').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)importarArqs(fs)});
 
 let avDel=null;
-const aVencer=()=>meus().filter(q=>!q.pedidoNum&&ABERTA.includes(q.status)&&q.valid&&q.valid<=hoje()).sort((a,b)=>String(a.valid).localeCompare(String(b.valid)));
+const aVencer=()=>meus().filter(q=>!q.pedidoNum&&ABERTA.includes(q.status)&&q.valid&&q.valid<=hoje()&&!q.prorr).sort((a,b)=>String(a.valid).localeCompare(String(b.valid)));
 function avisosHTML(){const L=aVencer();if(!L.length)return '';
- return `<div class="avz"><h2>⚠ ${L.length===1?'1 cotação chegou':L.length+' cotações chegaram'} ao 7º dia útil</h2><p>A cotação vale 7 dias úteis. Prosseguir com a cotação (vale mais 7 dias úteis) ou excluir?</p>
+ return `<div class="avz"><h2>⚠ ${L.length===1?'1 cotação chegou':L.length+' cotações chegaram'} ao 7º dia útil</h2><p>A cotação vale 7 dias úteis. Prosseguir com a cotação (vale mais 2 dias úteis, uma única vez) ou excluir? Se não fizer nada, ela será apagada automaticamente no dia seguinte ao vencimento.</p>
  ${L.map(q=>`<div class="avR"><span><b>${esc(up(q.clienteNome))}</b><small>${gest()?'Vendedor: '+esc(vNm(q.vendedorId))+' · ':''}Cotação ${esc(q.num||'')} · ${brl(tot(q))} · ${q.valid<hoje()?'venceu em':'vence hoje,'} ${dBR(q.valid)}</small></span><span class="acts"><button type="button" data-avo="${esc(q.id)}">Abrir</button><button type="button" class="pri" data-avp="${esc(q.id)}">Prosseguir</button>${avDel===q.id?`<button type="button" data-avdok="${esc(q.id)}" style="background:#b3261e;color:#fff;border-color:#b3261e">Confirmar exclusão</button><button type="button" data-avdx="1">Cancelar</button>`:`<button type="button" data-avd="${esc(q.id)}">Excluir cotação</button>`}</span></div>`).join('')}</div>`}
-let avPopX=0;
+let avPopX=0;const apgEm=new Set();
+const vencAuto=q=>{const h=hoje();return !q.pedidoNum&&ABERTA.includes(q.status)&&q.valid&&q.valid<h&&(q.valid>='2026-12-28'||h>='2026-12-30')};
+async function autoApaga(){if(gest()||!me)return;const L=meus().filter(q=>vencAuto(q)&&!apgEm.has(q.id));if(!L.length)return;L.forEach(q=>apgEm.add(q.id));let n=0;for(const q of L){try{await db.doc('cotacoes/'+q.id).delete();n++}catch(_){apgEm.delete(q.id)}}if(n){aviso(n===1?'1 cotação vencida foi apagada automaticamente.':n+' cotações vencidas foram apagadas automaticamente.');render()}}
 function avPopUpd(){const L=aVencer();let o=$('#avPop');if(!L.length){if(o)o.remove();return}if(!o&&(L.length<=avPopX||(ed&&!$('#vEd').hidden)))return;if(!o){o=document.createElement('div');o.id='avPop';o.className='ovl';document.body.appendChild(o)}o.innerHTML=`<form onsubmit="return false" style="max-height:88vh;overflow:auto;max-width:560px">${avisosHTML()}<button type="button" data-avx="1" style="width:100%;margin-top:12px;min-height:46px">Ver depois</button></form>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('#vAv button, #avPop button');if(!b)return;
  if(b.dataset.avx){avPopX=aVencer().length;const o=$('#avPop');if(o)o.remove();return}
@@ -852,7 +854,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#vAv butto
  if(b.dataset.avd){avDel=b.dataset.avd;render();return}
  if(b.dataset.avdx){avDel=null;render();return}
  if(b.dataset.avdok){const id=b.dataset.avdok;avDel=null;b.disabled=true;await db.doc('cotacoes/'+id).delete();aviso('Cotação excluída.');render();return}
- if(b.dataset.avp){const q=cots.find(x=>x.id===b.dataset.avp);if(!q)return;b.disabled=true;const agora=new Date().toISOString(),n=clone(q);n.valid=addU(hoje(),VAL);n.atualizado=agora;n.hist=[...(q.hist||[]),{em:agora,por:me||null,acao:'Cotação prorrogada até '+dBR(n.valid)}];await db.doc('cotacoes/'+q.id).set(clone(n));aviso('Cotação prorrogada até '+dBR(n.valid)+'.');render()}});
+ if(b.dataset.avp){const q=cots.find(x=>x.id===b.dataset.avp);if(!q)return;b.disabled=true;const agora=new Date().toISOString(),n=clone(q);n.valid=addU(hoje(),PRORR);n.prorr=1;n.atualizado=agora;n.hist=[...(q.hist||[]),{em:agora,por:me||null,acao:'Cotação prorrogada até '+dBR(n.valid)}];await db.doc('cotacoes/'+q.id).set(clone(n));aviso('Cotação prorrogada até '+dBR(n.valid)+'. Depois dessa data ela será apagada automaticamente.');render()}});
 /* ---------- metas ---------- */
 let mtV=null,mtT='safra',mtS=false,mtRasc=null,mtMg=false,mtSo=false;
 const mtKey=(t,sm)=>(sm?'sem':'')+t;
@@ -948,7 +950,7 @@ function show(v){
 }
 function render(){
  kpis();
- {const av=$('#vAv');if(av)av.innerHTML=(ed&&!$('#vEd').hidden)||tab==='ped'||(tab==='pro'&&!gest())?'':metaMini()+avisosHTML();try{avPopUpd()}catch(_){}}
+ {const av=$('#vAv');if(av)av.innerHTML=(ed&&!$('#vEd').hidden)||tab==='ped'||(tab==='pro'&&!gest())?'':metaMini()+avisosHTML();try{avPopUpd()}catch(_){}try{autoApaga()}catch(_){}}
  if(ed&&!$('#vEd').hidden)return;
  const a=document.activeElement,keep=a&&a.id&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT')?{id:a.id,s:a.selectionStart}:null;
  const inForm=a&&a.closest&&a.closest('form');if(inForm||(a&&(a.id==='ceI'||a.id==='vtrN')))return;
@@ -969,7 +971,7 @@ $('#vPed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(b.id==='pcliX'){pcli=null;renderPed();return}
  if(b.dataset.pvc){pvc=b.dataset.pvc;pdel=null;renderPed();return}
  if(b.dataset.pvcx){pvc=null;renderPed();return}
- if(b.dataset.pvcok){const q=cots.find(x=>x.id===b.dataset.pvcok);pvc=null;if(!q||!gest())return;b.disabled=true;const agora=new Date().toISOString(),n=clone(q),pn=q.pedidoNum;delete n.pedidoNum;delete n.pedidoEm;delete n.fechada;n.status='rascunho';n.valid=addU(hoje(),VAL);n.atualizado=agora;n.hist=[...(q.hist||[]),{em:agora,por:me||null,acao:'Pedido '+(pn||'')+' voltou para cotação (gestor)'}];db.doc('cotacoes/'+q.id).set(clone(n)).then(()=>{aviso('O pedido '+(pn||'')+' voltou a ser cotação. Ele está em Cotações realizadas e o vendedor pode editar.');renderPed()},err=>aviso('Não foi possível: '+(err?.message||err)));return}
+ if(b.dataset.pvcok){const q=cots.find(x=>x.id===b.dataset.pvcok);pvc=null;if(!q||!gest())return;b.disabled=true;const agora=new Date().toISOString(),n=clone(q),pn=q.pedidoNum;delete n.pedidoNum;delete n.pedidoEm;delete n.fechada;n.status='rascunho';delete n.prorr;n.valid=addU(hoje(),VAL);n.atualizado=agora;n.hist=[...(q.hist||[]),{em:agora,por:me||null,acao:'Pedido '+(pn||'')+' voltou para cotação (gestor)'}];db.doc('cotacoes/'+q.id).set(clone(n)).then(()=>{aviso('O pedido '+(pn||'')+' voltou a ser cotação. Ele está em Cotações realizadas e o vendedor pode editar.');renderPed()},err=>aviso('Não foi possível: '+(err?.message||err)));return}
  if(b.id==='pdV'||b.id==='pdV2'){if(pcli){pcli=null;show('cli');return}show(gest()?'cot':'cot');return}
  if(b.dataset.pd){const id=b.dataset.pd;if(pdel!==id){pdel=id;renderPed();return}pdel=null;const ehP=!!(cots.find(x=>x.id===id)||{}).pedidoNum;db.doc('cotacoes/'+id).delete().then(()=>aviso(ehP?(NUV?'Pedido excluído. Ele também sai do programa do vendedor quando o celular dele tiver internet.':'Pedido excluído.'):'Cotação excluída'),err=>aviso('Não foi possível excluir: '+(err?.message||err)));return}
  if(pdel){pdel=null;renderPed()}
@@ -1294,6 +1296,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 28/12 10:37 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 28/12 11:06 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
