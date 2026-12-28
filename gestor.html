@@ -827,7 +827,7 @@ async function gerarProgVendedor(){
   aviso('Gerando o programa do vendedor…');
   let tpl=await (await fetch('index.html',{cache:'no-store'})).text();
   const bl=await (await fetch('logo.jpg')).blob();const logo=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=no;fr.readAsDataURL(bl)});
-  const P=prods.filter(p=>p.ativo!==false).map(p=>{const x=clone(p);delete x.custo;delete x.custoVenc;delete x.estoque;return x});
+  const P=prods.filter(p=>p.ativo!==false).map(p=>{const x=clone(p);delete x.custo;delete x.custoVenc;delete x.estoque;delete x.custoUsd;delete x.cambio;delete x.custoMoeda;return x});
   const C={base:cfg.base,baseSafra:cfg.baseSafra||'',taxa:cfg.taxa,desc:cfg.desc,descSafra:cfg.descSafra??'',perSafra:perC(cfg,'safra'),perSafrinha:perC(cfg,'safrinha'),semR:cfg.semR||{}};
   const D={P,C,gerado:hoje()};
   tpl=tpl.replace('<script>/*__LOCAL__*/<\/script>',()=>'<script>window.__LEMA_LOCAL__='+JSON.stringify(D).replace(/</g,'\\u003c')+';<\/script>');
@@ -1194,7 +1194,7 @@ if((LOCAL||LOCALG)&&!window.claude){
     if(FB&&LOCALG&&st._gPend&&st._gChk){try{const r=await FBX.gSalvar(st,st._gV||'');if(r&&r.versao){st._gV=r.versao;st._gPend=0;delete st._gErr}else if(r&&r.conflito)st._gErr='outro aparelho salvou antes';keep()}catch(e){st._gErr=String(e.code||e.message);keep()}if(tab==='pro')setTimeout(renderPro,50)}
     if(LOCALG&&st._tabPend&&!st._tabForce){const vb=await this.verBase();if(vb===null){enviando=false;this.status();return}if(vb&&vb!==st._tabEnv){st._tabPend=0;keep();enviando=false;aviso('As tabelas não foram enviadas sozinhas: outro aparelho do gestor enviou tabelas depois deste. Para enviar as deste aparelho, toque em Enviar tabelas aos vendedores.');if(tab==='pro')renderPro();if(ids.length||cids.length)return this.enviar();this.status();return}}
     if(LOCALG&&st._tabPend){const ver=new Date().toISOString(),c=st['config/geral']||{},C={base:c.base,baseSafra:c.baseSafra||'',taxa:c.taxa,desc:c.desc,descSafra:c.descSafra??'',perSafra:perC(c,'safra'),perSafrinha:perC(c,'safrinha'),semR:c.semR||{}};
-     const ALL=Object.entries(st).filter(([k])=>k.startsWith('produtos/')).map(([,v])=>{const x={...v};delete x.custo;delete x.custoVenc;delete x.estoque;return x});let ok=true;
+     const ALL=Object.entries(st).filter(([k])=>k.startsWith('produtos/')).map(([,v])=>{const x={...v};delete x.custo;delete x.custoVenc;delete x.estoque;delete x.custoUsd;delete x.cambio;delete x.custoMoeda;return x});let ok=true;
      for(const t of ['safra','safrinha']){const P=ALL.filter(x=>tabDe(x)===t),parts=[];let cur=[],len=0;for(const x of P){const l=JSON.stringify(x).length;if(cur.length&&len+l>24000){parts.push(cur);cur=[];len=0}cur.push(x);len+=l}parts.push(cur);
       for(let i=0;i<parts.length;i++){const reg={id:'tabela-'+t+'-'+i,controle:true,tabela:true,tabNome:t,parte:i,partes:parts.length,versao:ver,clienteNome:'TABELA '+TABS[t].toUpperCase()+' ('+(i+1)+'/'+parts.length+')',status:'tabela',P:parts[i],C,dispositivo:st._dev,atualizado:ver};
        try{if(!await formPost({chave:NV.chave,registros:[reg]}))ok=false}catch(e){ok=false}}}
@@ -1294,6 +1294,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 28/12 10:35 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 28/12 10:37 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
