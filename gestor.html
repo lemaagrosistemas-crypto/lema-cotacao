@@ -1108,7 +1108,7 @@ function lerBase(R){const h=R.findIndex(r=>r.some(x=>{const n=norm(x);return n.s
   if(!c)continue;if(nome){for(const [k,v] of Object.entries({doc,tel:fTel(g(r,iT)),email:g(r,iM).toLowerCase(),contato:up(g(r,iK)),telCont:fTel(g(r,iT2)),endereco:up(g(r,iE1)),bairro:up(g(r,iB)),cidade:up(g(r,iC)),uf:up(g(r,iU)),cep:fCep(g(r,iCe))}))if(v&&!c[k])c[k]=v}
   if((p.nome||p.ie)&&!c.props.some(x=>(p.ie&&dDig(x.ie)===dDig(p.ie))||(!p.ie&&x.nome===p.nome)))c.props.push(p);last=c}
  L.forEach(c=>c.fazenda=c.props.map(p=>p.nome).filter(Boolean).join(' / '));return L}
-const EQUIPE={leonardo:'LEONARDO ROCHA MORAES',eliomar:'',diogo:'DIOGO SOUSA CARVALHO',hector:'HECTOR SANTOS',felipe:'FELIPE JOSE VERISSIMO LOBO',luan:'LUAN CARLOS PAIVA',manoel:'MANOEL ALCIDES FRACASSO'};
+const EQUIPE={leonardo:'LEONARDO ROCHA MORAES',eliomar:'',diogo:'DIOGO SOUSA CARVALHO',hector:'HECTOR SANTOS',felipe:'FELIPE JOSE VERISSIMO LOBO',luan:'LUAN CARLOS PAIVA',manoel:'MANOEL AL FRACASSO'};
 const vAtivos=()=>Object.values(vinf).filter(v=>v&&!v.excluido&&v.nome).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
 const vChute=ab=>{const a=norm(ab).split(' ')[0];if(!a)return '';const V=vAtivos(),x=V.find(v=>norm(v.nome)===norm(ab))||V.find(v=>norm(v.nome).split(' ')[0]===a);return x?x.id:''};
 function impHTML(){const V=vAtivos();return `<div class="full box cImpB"><b>Importar base de clientes: ${cImp.total} cliente(s) em ${cImp.abas.length} aba(s)</b><span class="hint">Confira para qual vendedor vai cada aba. Se o vendedor ainda não está no programa, escolha NOVO VENDEDOR e digite o nome completo <b>exatamente como ele entra no app</b>.</span>
@@ -1372,6 +1372,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 29/12 16:37 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 29/12 16:43 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
