@@ -248,6 +248,7 @@ const VAL=7,RET=4,PRORR=2;
 const isoBR=v=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v||'').trim());if(!m)return '';const d=new Date(+m[3],m[2]-1,+m[1]);return d.getDate()==+m[1]&&d.getMonth()==m[2]-1?ymd(d):''};
 const fDt=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,8);return d.length>4?d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4):d.length>2?d.slice(0,2)+'/'+d.slice(2):d};
 const fDoc=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,14);if(d.length<=11)return d.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2');return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/,'$1.$2.$3/$4-$5')},fCep=v=>{const d=String(v||'').replace(/\D/g,'').slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d},dDig=v=>String(v||'').replace(/\D/g,'');
+const c2Limpa=c=>{if(!c)return c;const nw=norm(c.nome||'').split(' ').filter(Boolean),k=norm(c.contato||'').split(' ').filter(Boolean);if(k.length&&k.every(w=>nw.includes(w)))c.contato='';if(dDig(c.telCont)&&dDig(c.telCont)===dDig(c.tel))c.telCont='';return c};
 const SITF=['PRÓPRIA','ARRENDADA','OCUPANTE','PARCERIA','COMODATO'];
 const fTel=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length>11&&d.startsWith('55'))d=d.slice(2);d=d.slice(0,11);if(!d)return '';if(d.length<3)return '('+d;const a=d.slice(0,2),r=d.slice(2);if(!r)return '('+a+') ';const k=r.length>8?5:4;return `(${a}) ${r.length>k?r.slice(0,k)+'-'+r.slice(k):r}`};
 const dBR=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
@@ -416,8 +417,8 @@ function renderCli(){
   <label>CPF / CNPJ<input name="doc" data-doc inputmode="numeric" value="${esc(fDoc(e.doc))}" placeholder="000.000.000-00"></label>
   <label>Celular (WhatsApp)<input name="tel" inputmode="tel" value="${esc(fTel(e.tel))}" placeholder="(62) 99999-9999"></label>
   <label>E-mail<input name="email" type="email" value="${esc(e.email)}"></label>
-  <label>Contato<input name="contato" value="${esc(e.contato)}"></label>
-  <label>Celular do contato<input name="telCont" inputmode="tel" value="${esc(fTel(e.telCont))}" placeholder="(62) 99999-9999"></label>
+  <label>2º contato<input name="contato" value="${esc(e.contato)}"></label>
+  <label>Celular do 2º contato<input name="telCont" inputmode="tel" value="${esc(fTel(e.telCont))}" placeholder="(62) 99999-9999"></label>
   <div class="full"><label>Endereço<input name="endereco" value="${esc(e.endereco)}"></label></div>
   <label>Bairro<input name="bairro" value="${esc(e.bairro)}"></label>
   <label>Município<input name="cidade" value="${esc(e.cidade)}"></label>
@@ -1030,7 +1031,7 @@ $('#vCli').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  else if(b.dataset.cdelx){cDel=null;renderCli()}
  else if(b.dataset.cdelok){const id=b.dataset.cdelok;cDel=null;if(cEd&&cEd.id===id)cEd=null;db.doc('clientes/'+id).delete().then(()=>{aviso('Cliente excluído. As cotações dele continuam guardadas.');renderCli()})}});
 function cliLer(form){const f=Object.fromEntries(new FormData(form));const props=[];for(let i=0;i<60;i++){if(!(('pn'+i) in f))continue;const p={nome:up(f['pn'+i]).trim(),ie:String(f['pi'+i]||'').trim(),sit:f['ps'+i]||'',end:up(f['pe'+i]).trim()};if(p.nome||p.ie||p.end)props.push(p)}
- return {nome:up(f.nome).trim(),doc:fDoc(f.doc),tel:String(f.tel||'').trim(),email:String(f.email||'').trim().toLowerCase(),contato:up(f.contato).trim(),telCont:String(f.telCont||'').trim(),endereco:up(f.endereco).trim(),bairro:up(f.bairro).trim(),cidade:up(f.cidade).trim(),uf:up(f.uf).trim(),cep:fCep(f.cep),props,fazenda:props.map(p=>p.nome).filter(Boolean).join(' / ')}}
+ const o={nome:up(f.nome).trim(),doc:fDoc(f.doc),tel:String(f.tel||'').trim(),email:String(f.email||'').trim().toLowerCase(),contato:up(f.contato).trim(),telCont:String(f.telCont||'').trim(),endereco:up(f.endereco).trim(),bairro:up(f.bairro).trim(),cidade:up(f.cidade).trim(),uf:up(f.uf).trim(),cep:fCep(f.cep),props,fazenda:props.map(p=>p.nome).filter(Boolean).join(' / ')};c2Limpa(o);return o}
 $('#vCli').addEventListener('submit',async e=>{e.preventDefault();if(e.target.id!=='cf')return;const f=cliLer(e.target);const nome=f.nome;if(!nome)return;
  const c={...(cEd&&cEd.id?cEd:{id:uid('c'),vendedorId:me||null,criado:new Date().toISOString()}),...f,atualizado:new Date().toISOString()};
  try{await db.doc('clientes/'+c.id).set(c);cEd=null;e.target.reset();aviso('Cliente salvo');renderCli()}catch(err){aviso('Não foi possível salvar: '+(err?.message||err))}});
@@ -1100,7 +1101,7 @@ const nT=v=>String(v??'').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
 function lerBase(R){const h=R.findIndex(r=>r.some(x=>{const n=norm(x);return n.startsWith('razao')||n==='nome'||n.startsWith('produtor')||n.startsWith('cliente')}));if(h<0)return null;
  const hd=R[h].map(x=>norm(nT(x))),fi=(t,from=0)=>hd.findIndex((x,k)=>k>=from&&t(x)),
   iN=fi(x=>x.startsWith('razao')||x==='nome'||x.startsWith('nome do')||x.startsWith('produtor')||x.startsWith('cliente')),iD=fi(x=>x.includes('cnpj')||x.includes('cpf')),iE1=fi(x=>x.startsWith('endere')),iB=fi(x=>x.startsWith('bairro')),iC=fi(x=>x.startsWith('munic')||x.startsWith('cidade')),iU=fi(x=>x==='uf'||x==='estado'),iCe=fi(x=>x==='cep'),
-  iT=fi(x=>x.startsWith('telefone')||x.startsWith('celular')||x.startsWith('whats')||x.startsWith('fone')),iM=fi(x=>x.includes('email')||x.includes('e-mail')),iK=fi(x=>x.startsWith('contato')),iT2=iK>=0?fi(x=>x.startsWith('telefone')||x.startsWith('celular'),iK+1):-1,
+  iT=fi(x=>x.startsWith('telefone')||x.startsWith('celular')||x.startsWith('whats')||x.startsWith('fone')),iM=fi(x=>x.includes('email')||x.includes('e-mail')),iK=fi(x=>x.includes('contato')),iT2=iK>=0?fi(x=>x.startsWith('telefone')||x.startsWith('celular'),iK+1):-1,
   iP=fi(x=>x.startsWith('descri')||x.includes('propriedade')||x.startsWith('fazenda')),iI=fi(x=>x==='ie'||x.startsWith('inscri')),iS0=fi(x=>x.startsWith('situa')||x.startsWith('condi')||x.startsWith('posse')),iS=iS0>=0?iS0:(iI>=0&&!hd[iI+1]?iI+1:-1),iE2=iE1>=0?fi(x=>x.startsWith('endere'),Math.max(iE1+1,iP>=0?iP:0)):-1;
  const g=(r,i)=>i<0?'':nT(r[i]);const L=[];let last=null;
  for(const r of R.slice(h+1)){if(!r.some(x=>nT(x)!==''))continue;const nome=up(g(r,iN)),doc=fDoc(g(r,iD)),p={nome:up(g(r,iP)),ie:g(r,iI),sit:up(g(r,iS)),end:up(g(r,iE2))};
@@ -1108,7 +1109,7 @@ function lerBase(R){const h=R.findIndex(r=>r.some(x=>{const n=norm(x);return n.s
   if(!c&&nome){c={nome,doc,tel:fTel(g(r,iT)),email:g(r,iM).toLowerCase(),contato:up(g(r,iK)),telCont:fTel(g(r,iT2)),endereco:up(g(r,iE1)),bairro:up(g(r,iB)),cidade:up(g(r,iC)),uf:up(g(r,iU)),cep:fCep(g(r,iCe)),props:[]};L.push(c)}
   if(!c)continue;if(nome){for(const [k,v] of Object.entries({doc,tel:fTel(g(r,iT)),email:g(r,iM).toLowerCase(),contato:up(g(r,iK)),telCont:fTel(g(r,iT2)),endereco:up(g(r,iE1)),bairro:up(g(r,iB)),cidade:up(g(r,iC)),uf:up(g(r,iU)),cep:fCep(g(r,iCe))}))if(v&&!c[k])c[k]=v}
   if((p.nome||p.ie)&&!c.props.some(x=>(p.ie&&dDig(x.ie)===dDig(p.ie))||(!p.ie&&x.nome===p.nome)))c.props.push(p);last=c}
- L.forEach(c=>c.fazenda=c.props.map(p=>p.nome).filter(Boolean).join(' / '));return L}
+ L.forEach(c=>{c.fazenda=c.props.map(p=>p.nome).filter(Boolean).join(' / ');c2Limpa(c)});return L}
 const EQUIPE={leonardo:'LEONARDO ROCHA MORAES',eliomar:'',diogo:'DIOGO SOUSA CARVALHO',hector:'HECTOR SANTOS',felipe:'FELIPE JOSE VERISSIMO LOBO',luan:'LUAN CARLOS PAIVA',manoel:'MANOEL AL FRACASSO'};
 const vAtivos=()=>Object.values(vinf).filter(v=>v&&!v.excluido&&v.nome).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
 const vChute=ab=>{const a=norm(ab).split(' ')[0];if(!a)return '';const V=vAtivos(),x=V.find(v=>norm(v.nome)===norm(ab))||V.find(v=>norm(v.nome).split(' ')[0]===a);return x?x.id:''};
@@ -1133,13 +1134,13 @@ async function impAplicar(b){if(!cImp)return;const agora=new Date().toISOString(
   if(a.vid==='__n'){const nome=up(a.novo).trim();vid=Object.values(vinf).find(x=>up(x.nome)===nome&&!x.excluido)?.id||'ext-'+slug(nome);if(!vinf[vid]||vinf[vid].excluido){await db.doc('vendedores/'+vid).set({id:vid,nome,externo:true,atualizado:agora});vinf[vid]={id:vid,nome};vend[vid]=nome}}
   for(const c of a.L){const ex=clis.find(x=>(c.doc&&x.doc&&dDig(x.doc)===dDig(c.doc))||norm(x.nome)===norm(c.nome));
    const props=[...((ex&&ex.props)||[])];for(const p of c.props){const k=props.findIndex(x=>(p.ie&&dDig(x.ie)===dDig(p.ie))||(!p.ie&&x.nome===p.nome));if(k>=0)props[k]={...props[k],...Object.fromEntries(Object.entries(p).filter(([,v])=>v))};else props.push(p)}
-   const nv={...(ex||{id:uid('c'),criado:agora}),...Object.fromEntries(Object.entries(c).filter(([k,v])=>v&&k!=='props')),props,fazenda:props.map(p=>p.nome).filter(Boolean).join(' / ')||(ex&&ex.fazenda)||'',vendedorId:gest()?vid:(me||null),atualizado:agora};
+   const nv={...(ex||{id:uid('c'),criado:agora}),...Object.fromEntries(Object.entries(c).filter(([k,v])=>v&&k!=='props')),contato:c.contato||'',telCont:c.telCont||'',props,fazenda:props.map(p=>p.nome).filter(Boolean).join(' / ')||(ex&&ex.fazenda)||'',vendedorId:gest()?vid:(me||null),atualizado:agora};
    if(ja[nv.id])u--;ja[nv.id]=1;await db.doc('clientes/'+nv.id).set(clone(nv));if(!clis.includes(ex))clis=clis.filter(x=>x.id!==nv.id).concat([nv]);ex?u++:n++}}
  cImp=null;aviso(`${n} cliente(s) novo(s) e ${u} atualizado(s).`+(gest()&&NUV?' As carteiras vão para os apps dos vendedores.':''));renderCli();if(gest())cartAgenda(true)}
 async function expCli(b){const dl=await window.claude?.use?.('downloads');if(!dl){aviso('Baixar arquivos não está disponível aqui.');return}
  let EJ;try{EJ=await loadEJ()}catch(e){aviso('Não consegui carregar o gerador de Excel. Verifique a internet.');return}
  if(b)b.disabled=true;try{
- const H=['RAZÃO SOCIAL / NOME','CPF/CNPJ','CELULAR','E-MAIL','CONTATO','CELULAR DO CONTATO','ENDEREÇO','BAIRRO','MUNICÍPIO','UF','CEP','FAZENDA','INSCRIÇÃO ESTADUAL','SITUAÇÃO DA FAZENDA','ENDEREÇO DA FAZENDA'],W=[38,19,17,32,18,19,40,24,20,6,11,38,19,20,45];
+ const H=['RAZÃO SOCIAL / NOME','CPF/CNPJ','CELULAR','E-MAIL','2º CONTATO','CELULAR DO 2º CONTATO','ENDEREÇO','BAIRRO','MUNICÍPIO','UF','CEP','FAZENDA','INSCRIÇÃO ESTADUAL','SITUAÇÃO DA FAZENDA','ENDEREÇO DA FAZENDA'],W=[38,19,17,32,18,19,40,24,20,6,11,38,19,20,45];
  const G={};for(const c of clis){const v=vinf[c.vendedorId],k=v&&!v.excluido&&v.nome?up(v.nome):'SEM VENDEDOR';(G[k]=G[k]||[]).push(c)}
  const ks=Object.keys(G).sort((a,b)=>a==='SEM VENDEDOR'?1:b==='SEM VENDEDOR'?-1:a.localeCompare(b,'pt-BR'));if(!ks.length){aviso('Nenhum cliente cadastrado para exportar.');return}
  const wb=new EJ.Workbook(),usados=new Set();
@@ -1152,7 +1153,7 @@ async function expCli(b){const dl=await window.claude?.use?.('downloads');if(!dl
   try{ws.dataValidations.add('N2:N2000',{type:'list',allowBlank:true,formulae:['"PRÓPRIA,ARRENDADA,OCUPANTE,PARCERIA,COMODATO"']})}catch(_){}
   ws.autoFilter={from:'A1',to:{row:Math.max(ws.rowCount,2),column:15}}}
  const ins=wb.addWorksheet('INSTRUÇÕES');ins.getColumn(1).width=130;
- ['COMO USAR ESTA PLANILHA','1. Cada aba é a carteira de um vendedor. O nome da aba é o nome completo do vendedor, igual ao que ele usa no app.','2. Uma linha por fazenda. Se o produtor tem 3 fazendas, repita nome e CPF/CNPJ em 3 linhas, mudando só as colunas da fazenda.','3. Para acrescentar um produtor, escreva numa linha nova no fim da aba do vendedor dele.','4. Para trocar um produtor de vendedor, recorte a linha e cole na aba do outro vendedor.','5. Para um vendedor novo, crie uma aba com o nome completo dele e copie a primeira linha (títulos) de outra aba.','6. Não mude os títulos da primeira linha. Situação da fazenda: PRÓPRIA, ARRENDADA, OCUPANTE, PARCERIA ou COMODATO.','7. No gestor: Clientes > Importar clientes (Excel). Quem já existe é atualizado (pelo CPF/CNPJ ou pelo nome); quem não existe é cadastrado.','8. Para baixar a base atualizada do programa: Clientes > Exportar base de clientes (Excel). Sai neste mesmo formato.','9. Esta aba INSTRUÇÕES é ignorada na importação.'].forEach(t=>ins.addRow([t]));ins.getCell('A1').font={bold:true,size:14,color:{argb:'FF1F5130'}};
+ ['COMO USAR ESTA PLANILHA','1. Cada aba é a carteira de um vendedor. O nome da aba é o nome completo do vendedor, igual ao que ele usa no app.','2. Uma linha por fazenda. Se o produtor tem 3 fazendas, repita nome e CPF/CNPJ em 3 linhas, mudando só as colunas da fazenda.','3. Para acrescentar um produtor, escreva numa linha nova no fim da aba do vendedor dele.','4. Para trocar um produtor de vendedor, recorte a linha e cole na aba do outro vendedor.','5. Para um vendedor novo, crie uma aba com o nome completo dele e copie a primeira linha (títulos) de outra aba.','6. Não mude os títulos da primeira linha. Situação da fazenda: PRÓPRIA, ARRENDADA, OCUPANTE, PARCERIA ou COMODATO.','7. No gestor: Clientes > Importar clientes (Excel). Quem já existe é atualizado (pelo CPF/CNPJ ou pelo nome); quem não existe é cadastrado.','8. Para baixar a base atualizada do programa: Clientes > Exportar base de clientes (Excel). Sai neste mesmo formato.','9. 2º contato: só outra pessoa (filho, gerente, contador). Se for o próprio produtor ou o mesmo celular, deixe em branco.','10. Esta aba INSTRUÇÕES é ignorada na importação.'].forEach(t=>ins.addRow([t]));ins.getCell('A1').font={bold:true,size:14,color:{argb:'FF1F5130'}};
  const buf=await wb.xlsx.writeBuffer();await dl.save({filename:'BASE_DE_CLIENTES_LEMA_'+hoje().split('-').reverse().join('-')+'.xlsx',data:new Uint8Array(buf)});aviso('Base de clientes baixada: '+clis.length+' cliente(s).')
  }catch(e){aviso(e&&e.code==='declined'?'Download cancelado.':'Não foi possível baixar agora.')}finally{if(b)b.disabled=false}}
 let cartT=null;
@@ -1392,6 +1393,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 29/12 16:47 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 29/12 16:56 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
