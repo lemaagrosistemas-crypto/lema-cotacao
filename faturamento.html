@@ -142,7 +142,8 @@ input{text-transform:uppercase}
   const dsv=ds&&!isNaN(Date.parse(ds))?new Date(Date.parse(ds)).toISOString():'';let mx='';const out=[];
   for(const c of cols){let L;if(p==='vend'&&c!=='lc_tabelas'){L=await query(c,eq('vend',nome));if(dsv)L=L.filter(x=>String(x.srv||'')>dsv)}else L=await query(c,dsv?gt('srv',dsv):null);
    for(const x of L){if(String(x.srv||'')>mx)mx=x.srv;try{out.push(JSON.parse(x.d))}catch(e){}}}
-  const agora=mx||(dsv?new Date(Date.parse(dsv)+120000).toISOString():'1970-01-01T00:02:00.000Z');return {ok:true,agora,registros:out}}
+  let cb=null;if(p!=='fat'){try{const L=p==='vend'?await query('lc_clientes',eq('vend',nome)):await query('lc_clientes',null);cb=[];for(const x of L){try{cb.push(JSON.parse(x.d))}catch(e){}}}catch(e){cb=null}}
+  const agora=mx||(dsv?new Date(Date.parse(dsv)+120000).toISOString():'1970-01-01T00:02:00.000Z');return {ok:true,agora,registros:out,clientesBase:cb}}
  async function sessao(codigo,nome){await anon();await commit([['lc_sessoes',A.uid,{codigo:UP(codigo),nome:UP(nome),at:new Date().toISOString()}]]);return true}
  // imita o endereço antigo da planilha: ?chave=..&ds=.. lê; ?d={..} grava
  async function api(url,ctx){const q=new URL(url,location.href).searchParams;
@@ -151,7 +152,7 @@ input{text-transform:uppercase}
    return await ler(q.get('ds')||'',ctx)}
   catch(e){if(/PERMISSION_DENIED|403|LOGIN/.test(e.code))return {ok:false,erro:'chave',motivo:e.code};throw e}}
  // estado completo do gestor (com custos), em partes
- const GK=/^(produtos|config|clientes|vendedores)\//;
+ const GK=/^(produtos|config|vendedores)\//;
  async function gSalvar(st,base){if(!Object.keys(st).some(k=>k.startsWith('produtos/')))return {vazio:true};const meta=await getDoc('lc_gestor','meta');if(base!==undefined&&meta&&meta.versao&&meta.versao!==base)return {conflito:meta.versao};
   const E=Object.entries(st).filter(([k])=>GK.test(k)),parts=[];let cur={},len=0;for(const[k,v]of E){const l=JSON.stringify(v).length+k.length;if(len&&len+l>300000){parts.push(cur);cur={};len=0}cur[k]=v;len+=l}parts.push(cur);
   const versao=new Date().toISOString(),L=parts.map((p,i)=>['lc_gestor','parte-'+i,{versao,d:JSON.stringify(p)}]);L.push(['lc_gestor','meta',{versao,partes:parts.length}]);await commit(L);return {versao}}
