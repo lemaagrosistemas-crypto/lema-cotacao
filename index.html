@@ -218,7 +218,8 @@ body.mtq{overflow:hidden}
   const dsv=ds&&!isNaN(Date.parse(ds))?new Date(Date.parse(ds)).toISOString():'';let mx='';const out=[];
   for(const c of cols){let L;if(p==='vend'&&c!=='lc_tabelas'){L=await query(c,eq('vend',nome));if(dsv)L=L.filter(x=>String(x.srv||'')>dsv)}else L=await query(c,dsv?gt('srv',dsv):null);
    for(const x of L){if(String(x.srv||'')>mx)mx=x.srv;try{out.push(JSON.parse(x.d))}catch(e){}}}
-  const agora=mx||(dsv?new Date(Date.parse(dsv)+120000).toISOString():'1970-01-01T00:02:00.000Z');return {ok:true,agora,registros:out}}
+  let cb=null;if(p!=='fat'){try{const L=p==='vend'?await query('lc_clientes',eq('vend',nome)):await query('lc_clientes',null);cb=[];for(const x of L){try{cb.push(JSON.parse(x.d))}catch(e){}}}catch(e){cb=null}}
+  const agora=mx||(dsv?new Date(Date.parse(dsv)+120000).toISOString():'1970-01-01T00:02:00.000Z');return {ok:true,agora,registros:out,clientesBase:cb}}
  async function sessao(codigo,nome){await anon();await commit([['lc_sessoes',A.uid,{codigo:UP(codigo),nome:UP(nome),at:new Date().toISOString()}]]);return true}
  // imita o endereço antigo da planilha: ?chave=..&ds=.. lê; ?d={..} grava
  async function api(url,ctx){const q=new URL(url,location.href).searchParams;
@@ -227,7 +228,7 @@ body.mtq{overflow:hidden}
    return await ler(q.get('ds')||'',ctx)}
   catch(e){if(/PERMISSION_DENIED|403|LOGIN/.test(e.code))return {ok:false,erro:'chave',motivo:e.code};throw e}}
  // estado completo do gestor (com custos), em partes
- const GK=/^(produtos|config|clientes|vendedores)\//;
+ const GK=/^(produtos|config|vendedores)\//;
  async function gSalvar(st,base){if(!Object.keys(st).some(k=>k.startsWith('produtos/')))return {vazio:true};const meta=await getDoc('lc_gestor','meta');if(base!==undefined&&meta&&meta.versao&&meta.versao!==base)return {conflito:meta.versao};
   const E=Object.entries(st).filter(([k])=>GK.test(k)),parts=[];let cur={},len=0;for(const[k,v]of E){const l=JSON.stringify(v).length+k.length;if(len&&len+l>300000){parts.push(cur);cur={};len=0}cur[k]=v;len+=l}parts.push(cur);
   const versao=new Date().toISOString(),L=parts.map((p,i)=>['lc_gestor','parte-'+i,{versao,d:JSON.stringify(p)}]);L.push(['lc_gestor','meta',{versao,partes:parts.length}]);await commit(L);return {versao}}
@@ -278,7 +279,7 @@ let tabA='safrinha',prodsAll=[],vinf={},vdel=null,vtr=null,cots=[],prods=[],clis
 let pdl=null,tab='cot',ed=null,arm=null,fl={q:'',st:'',vd:''},cq='',pEd=null,cEd=null,tmr;
 const gest=()=>owner&&!document.body.classList.contains('vend');
 let vend={};
-const vNm=id=>id?(up(vend[id]||names[id])||'VENDEDOR'):'SEM VENDEDOR';
+const vNm=id=>id?(up(vend[id]||names[id]||(clis.find(c=>c.vendedorId===id)||{}).vendedorNome)||'VENDEDOR'):'SEM VENDEDOR';
 function aviso(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tmr);tmr=setTimeout(()=>t.style.display='none',5000)}
 
 /* ---------- preço e regras ---------- */
@@ -416,7 +417,7 @@ const cliFilt=()=>{const q=norm(cq),qd=dDig(cq);return meusCli().filter(c=>(!q||
 function renderCli(){
  const L=cliFilt(),VS=gest()?[...new Set(meusCli().map(cVend))].sort((a,b)=>a==='__g'?1:b==='__g'?-1:vNm(a).localeCompare(vNm(b),'pt-BR')):[];if(cvd&&!VS.includes(cvd))cvd='';
  const e=cEd||{};
- $('#vCli').innerHTML=`<form class="frm" id="cf"><h3>${cEd&&cEd.id?'Editar cliente':'Novo cliente'}</h3>
+ $('#vCli').innerHTML=(window.__BV?`<div class="box cliBV"><b>Clientes vêm do programa de Visitas</b><span class="hint">O cadastro, a correção e a aprovação dos clientes são feitos no programa de Visitas. Depois que o gestor aprova lá, o cliente aparece aqui e no app do vendedor dono da carteira. Aqui o programa só lê a lista para escolher o produtor na cotação e no pedido.</span></div>`:`<form class="frm" id="cf"><h3>${cEd&&cEd.id?'Editar cliente':'Novo cliente'}</h3>
   ${cImp?impHTML():''}
   <div class="full"><label>Nome do produtor / Razão social *<input name="nome" required value="${esc(e.nome)}"></label></div>
   <label>CPF / CNPJ<input name="doc" data-doc inputmode="numeric" value="${esc(fDoc(e.doc))}" placeholder="000.000.000-00"></label>
@@ -431,12 +432,12 @@ function renderCli(){
   <label>CEP<input name="cep" data-cep inputmode="numeric" value="${esc(fCep(e.cep))}" placeholder="00000-000"></label>
   <div class="full cliPs"><h4>Propriedades</h4>${(e.props&&e.props.length?e.props:[{}]).map((p,i)=>`<div class="cliP"><label>Fazenda<input name="pn${i}" value="${esc(p.nome)}"></label><label>Inscrição estadual<input name="pi${i}" value="${esc(p.ie)}"></label><label>Situação<select name="ps${i}"><option value="">—</option>${[...new Set([...SITF,p.sit].filter(Boolean))].map(x=>`<option${x===p.sit?' selected':''}>${esc(x)}</option>`).join('')}</select></label><label class="cpE">Endereço da propriedade<input name="pe${i}" value="${esc(p.end)}"></label><button type="button" data-prm="${i}" aria-label="Remover propriedade">Remover</button></div>`).join('')}<button type="button" id="padd">+ Adicionar propriedade</button></div>
   <div class="full acts"><button type="submit" class="pri">${cEd&&cEd.id?'Salvar':'Cadastrar'}</button>${cEd?'<button type="button" id="cfc">Cancelar</button>':''}<span class="bt fb">Importar clientes (Excel)<input type="file" id="cimp" accept=".xlsx,.xls,.csv"></span>${gest()?'<button type="button" id="cexp">Exportar base de clientes (Excel)</button>':''}</div>
-  <p class="hint full">${gest()?'Importe a BASE DE CLIENTES com uma aba por vendedor (o nome da aba é o vendedor). Cada cliente vai para a carteira do seu vendedor e aparece no app dele. ':''}A planilha precisa de uma coluna com o nome do produtor (ou Razão Social); CPF/CNPJ, endereço, município, celular, contato, propriedades e inscrição estadual são lidos se existirem.</p></form>
+  <p class="hint full">${gest()?'Importe a BASE DE CLIENTES com uma aba por vendedor (o nome da aba é o vendedor). Cada cliente vai para a carteira do seu vendedor e aparece no app dele. ':''}A planilha precisa de uma coluna com o nome do produtor (ou Razão Social); CPF/CNPJ, endereço, município, celular, contato, propriedades e inscrição estadual são lidos se existirem.</p></form>`)+`
   <div class="bar" style="margin-top:16px"><input id="cq" placeholder="Buscar cliente" value="${esc(cq)}" aria-label="Buscar cliente">${gest()&&VS.length?`<select id="cVd" aria-label="Filtrar por vendedor"><option value="">TODOS OS VENDEDORES</option>${VS.map(v=>`<option value="${esc(v)}"${v===cvd?' selected':''}>${v==='__g'?'CADASTRADOS PELO GESTOR':esc(vNm(v))}</option>`).join('')}</select>`:''}</div>
-  ${gest()?(L.length?`<div class="cliB"><label class="cliCk"><input type="checkbox" id="cAll" ${L.every(c=>cSel.has(c.id))?'checked':''}> Marcar todos${cq||cvd?' da lista':''}</label>${cSel.size?(cDelM?`<button type="button" id="cDelMok" style="background:#b3261e;color:#fff;border-color:#b3261e">Confirmar: excluir ${cSel.size} cliente(s)</button><button type="button" id="cDelMx">Cancelar</button>`:`<button type="button" class="pri" id="cDelM">Excluir marcados (${cSel.size})</button><button type="button" id="cSelX">Desmarcar</button>`):''}</div><div class="cliL">${L.slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR')).map(c=>`<div class="cliR"><label class="cliN"><input type="checkbox" data-csel="${esc(c.id)}" ${cSel.has(c.id)?'checked':''} aria-label="Marcar ${esc(c.nome)}"><span><b>${esc(c.nome)}</b><small class="cliT">${esc([fTel(c.tel)||'sem celular',c.doc?fDoc(c.doc):'',c.cidade,(c.props||[]).length>1?(c.props.length+' propriedades'):(c.props&&c.props[0]?c.props[0].nome:c.fazenda)].filter(Boolean).join(' · '))}</small><small class="cliV">${c.vendedorId&&c.vendedorId!==me&&(vend[c.vendedorId]||names[c.vendedorId])?'Vendedor: '+esc(vNm(c.vendedorId)):'Cadastrado pelo gestor'}</small></span></label><span class="acts">${(()=>{const n=cots.filter(x=>x.pedidoNum&&doCli(x,c)).length,nc=cots.filter(x=>!x.pedidoNum&&doCli(x,c)).length;return `<button type="button" data-cped="${esc(c.id)}">Ver pedidos${n?' ('+n+')':''}</button>`})()}<button type="button" data-ced="${esc(c.id)}">Editar</button>${cDel===c.id?`<button type="button" data-cdelok="${esc(c.id)}" style="background:#b3261e;color:#fff;border-color:#b3261e">Confirmar exclusão</button><button type="button" data-cdelx="1">Cancelar</button>`:`<button type="button" data-cdel="${esc(c.id)}">Excluir</button>`}</span></div>`).join('')}</div><p class="hint" style="margin-top:8px">${L.length} cliente(s)</p>`:'<p class="vz">Nenhum cliente cadastrado ainda.</p>'):L.length?`<div class="cards" style="margin-top:12px">${L.map(c=>{const qs=cots.filter(x=>x.clienteId===c.id),gan=qs.filter(x=>x.status==='ganha');return `<article class="cd"><div class="h"><h3>${esc(c.nome)}</h3>${gest()&&c.vendedorId?`<span class="chip">${esc(vNm(c.vendedorId))}</span>`:''}</div>
+  ${gest()?(L.length?`${window.__BV?'':`<div class="cliB"><label class="cliCk"><input type="checkbox" id="cAll" ${L.every(c=>cSel.has(c.id))?'checked':''}> Marcar todos${cq||cvd?' da lista':''}</label>${cSel.size?(cDelM?`<button type="button" id="cDelMok" style="background:#b3261e;color:#fff;border-color:#b3261e">Confirmar: excluir ${cSel.size} cliente(s)</button><button type="button" id="cDelMx">Cancelar</button>`:`<button type="button" class="pri" id="cDelM">Excluir marcados (${cSel.size})</button><button type="button" id="cSelX">Desmarcar</button>`):''}</div>`}<div class="cliL">${L.slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR')).map(c=>`<div class="cliR"><label class="cliN">${window.__BV?'':`<input type="checkbox" data-csel="${esc(c.id)}" ${cSel.has(c.id)?'checked':''} aria-label="Marcar ${esc(c.nome)}">`}<span><b>${esc(c.nome)}</b><small class="cliT">${esc([fTel(c.tel)||'sem celular',c.doc?fDoc(c.doc):'',c.cidade,(c.props||[]).length>1?(c.props.length+' propriedades'):(c.props&&c.props[0]?c.props[0].nome:c.fazenda)].filter(Boolean).join(' · '))}</small><small class="cliV">${c.vendedorId&&c.vendedorId!==me&&(vend[c.vendedorId]||names[c.vendedorId]||c.vendedorNome)?'Vendedor: '+esc(vNm(c.vendedorId)):'Cadastrado pelo gestor'}</small></span></label><span class="acts">${(()=>{const n=cots.filter(x=>x.pedidoNum&&doCli(x,c)).length,nc=cots.filter(x=>!x.pedidoNum&&doCli(x,c)).length;return `<button type="button" data-cped="${esc(c.id)}">Ver pedidos${n?' ('+n+')':''}</button>`})()}${window.__BV?'':`<button type="button" data-ced="${esc(c.id)}">Editar</button>${cDel===c.id?`<button type="button" data-cdelok="${esc(c.id)}" style="background:#b3261e;color:#fff;border-color:#b3261e">Confirmar exclusão</button><button type="button" data-cdelx="1">Cancelar</button>`:`<button type="button" data-cdel="${esc(c.id)}">Excluir</button>`}`}</span></div>`).join('')}</div><p class="hint" style="margin-top:8px">${L.length} cliente(s)</p>`:(window.__BV?'<p class="vz">Nenhum cliente aprovado no programa de Visitas ainda.</p>':'<p class="vz">Nenhum cliente cadastrado ainda.</p>')):L.length?`<div class="cards" style="margin-top:12px">${L.map(c=>{const qs=cots.filter(x=>x.clienteId===c.id),gan=qs.filter(x=>x.status==='ganha');return `<article class="cd"><div class="h"><h3>${esc(c.nome)}</h3>${gest()&&c.vendedorId?`<span class="chip">${esc(vNm(c.vendedorId))}</span>`:''}</div>
    <span class="m">${esc([fTel(c.tel)||'sem celular',c.doc?fDoc(c.doc):'',c.cidade].filter(Boolean).join(' · '))}</span>${(c.props||[]).length?`<span class="m">${esc(c.props.map(p=>p.nome+(p.ie?' (IE '+p.ie+')':'')).join(' · '))}</span>`:c.fazenda?`<span class="m">${esc(c.fazenda)}</span>`:''}
    <span class="m">${qs.length} cotação(ões) · fechado ${brl0(gan.reduce((s,x)=>s+tot(x),0))}</span>
-   <div class="acts"><button type="button" data-cnew="${esc(c.id)}" class="pri">Cotar</button><button type="button" data-ced="${esc(c.id)}">Editar</button></div></article>`}).join('')}</div>`:'<p class="vz">Nenhum cliente cadastrado ainda.</p>'}`;
+   <div class="acts"><button type="button" data-cnew="${esc(c.id)}" class="pri">Cotar</button><button type="button" data-ced="${esc(c.id)}">Editar</button></div></article>`}).join('')}</div>`:(window.__BV?'<p class="vz">Nenhum cliente aprovado no programa de Visitas ainda.</p>':'<p class="vz">Nenhum cliente cadastrado ainda.</p>')}`;
 }
 let cDel=null,cSel=new Set(),cDelM=false;
 
@@ -499,6 +500,7 @@ function escolherTab(fn){let o=$('#tabG');if(!o){o=document.createElement('div')
  o.innerHTML='<form><b>Qual tabela de preços?</b><p>Escolha a tabela para esta cotação.</p><div class="tsel" style="flex-direction:column"><button type="button" data-t="safra">Safra</button><button type="button" data-t="safrinha">Safrinha</button></div><button type="button" data-t="" style="margin-top:6px">Cancelar</button></form>';o.hidden=false;
  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;o.hidden=true;if(b.dataset.t)fn(b.dataset.t)}}
 function cliXHTML(dis){const c=ed&&ed.clienteId?clis.find(x=>x.id===ed.clienteId):null,P=(c&&c.props)||[];
+ if(!c&&window.__BV&&String(ed.clienteNome||'').trim()&&!(ed.id&&ed.status!=='rascunho'))return `<p class="hint cliFora">Produtor fora da base de clientes. Escolha um nome da lista; se ele não aparecer, peça o cadastro no programa de Visitas.</p>`;
  if(!c&&!ed.doc&&!ed.fazenda)return '';const info=[ed.doc?'CPF/CNPJ '+fDoc(ed.doc):'',[ed.cidade,ed.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
  const opts=P.map((p,i)=>`<option value="${i}"${ed.ie?(dDig(ed.ie)===dDig(p.ie)&&ed.fazenda===p.nome?' selected':''):ed.fazenda===p.nome?' selected':''}>${esc(p.nome+(p.ie?' · IE '+p.ie:'')+(p.sit?' · '+p.sit:''))}</option>`).join('');
  return `<div class="cliX">${P.length?`<label>Propriedade (fazenda e inscrição estadual)<select id="eFaz" ${dis}>${P.length>1&&!ed.fazenda?'<option value="">Escolha a propriedade</option>':''}${opts}</select></label>`:ed.fazenda?`<p class="hint">Propriedade: <b>${esc(ed.fazenda)}</b>${ed.ie?' · IE '+esc(ed.ie):''}</p>`:''}${info?`<p class="hint">${esc(info)}</p>`:''}</div>`}
@@ -650,7 +652,8 @@ async function salvar(st,acao,extra){
  const agora=new Date().toISOString(),id=ed.id||uid('q');
  let c=clis.find(x=>x.id===ed.clienteId)||clis.find(x=>norm(x.nome)===norm(ed.clienteNome));
  try{
-  if(!c){c={id:uid('c'),nome:ed.clienteNome,tel:ed.tel||'',cidade:'',fazenda:'',email:'',vendedorId:me||null,criado:agora};await db.doc('clientes/'+c.id).set(c)}
+  if(window.__BV){if(!c)c={id:'',nome:ed.clienteNome}}
+  else if(!c){c={id:uid('c'),nome:ed.clienteNome,tel:ed.tel||'',cidade:'',fazenda:'',email:'',vendedorId:me||null,criado:agora};await db.doc('clientes/'+c.id).set(c)}
   else if(ed.tel&&ed.tel!==c.tel)await db.doc('clientes/'+c.id).set({...c,tel:ed.tel});
   let status=st||ed.status||'rascunho';
   if(!st&&qPrecisa({itens:L})&&['aprovada','enviada'].includes(status))status='rascunho';
@@ -665,9 +668,9 @@ async function salvar(st,acao,extra){
 
 /* ---------- eventos do editor ---------- */
 $('#vEd').addEventListener('input',e=>{const t=e.target;
- if(t.id==='eCli'){const q=norm(t.value),box=$('#eSug');if(ed.clienteId){ed.clienteId='';cliAplica(null);const x=$('#eCliX');if(x)x.innerHTML=''}
+ if(t.id==='eCli'){const q=norm(t.value),box=$('#eSug');if(ed.clienteId){ed.clienteId='';cliAplica(null)}{const x=$('#eCliX');if(x)x.innerHTML=window.__BV&&t.value.trim()?`<p class="hint cliFora">Produtor fora da base de clientes. Escolha um nome da lista; se ele não aparecer, peça o cadastro no programa de Visitas.</p>`:''}
   const L=q?meusCli().filter(c=>norm(c.nome).startsWith(q)).slice(0,6):[];
-  box.innerHTML=(L.length?'<p class="hint">Já cadastrado? Toque no nome. Se for outro produtor, continue digitando.</p>':'')+L.map(c=>`<button type="button" tabindex="-1" data-pick="${esc(c.id)}">${esc(c.nome)}<span class="hint">&nbsp;· ${esc(fTel(c.tel)||'sem celular')}${c.cidade?' · '+esc(c.cidade):''}</span></button>`).join('')+(q&&!L.some(c=>norm(c.nome)===q)?'<p class="hint">Produtor novo: será cadastrado ao gravar.</p>':'');return}
+  box.innerHTML=(L.length?(window.__BV?'<p class="hint">Toque no nome do produtor.</p>':'<p class="hint">Já cadastrado? Toque no nome. Se for outro produtor, continue digitando.</p>'):'')+L.map(c=>`<button type="button" tabindex="-1" data-pick="${esc(c.id)}">${esc(c.nome)}<span class="hint">&nbsp;· ${esc(fTel(c.tel)||'sem celular')}${c.cidade?' · '+esc(c.cidade):''}</span></button>`).join('')+(q&&!L.some(c=>norm(c.nome)===q)?(window.__BV?'<p class="hint">Não está na base de clientes. Peça o cadastro no programa de Visitas.</p>':'<p class="hint">Produtor novo: será cadastrado ao gravar.</p>'):'');return}
  if(t.id==='eData'){const d=isoBR(t.value);if(d){$('#eValid').value=dBR(addU(d,VAL));$('#eRet').value=dBR(addU(d,RET))}}
  if(['eTel','eObs','eValid','eRet','eData'].includes(t.id)){sync();calc()}
 });
@@ -819,7 +822,7 @@ function vtrBox(v){const n=cots.filter(x=>x.vendedorId===v.id).length,nc=clis.fi
 async function transferir(de,para){const nome=up(para).trim(),vid=Object.values(vinf).find(x=>up(x.nome)===nome&&!x.excluido)?.id||'ext-'+slug(nome),agora=new Date().toISOString(),v=vinf[de];
  if(!vinf[vid]||vinf[vid].excluido)await db.doc('vendedores/'+vid).set({id:vid,nome,externo:true,atualizado:agora});
  let n=0;for(const q of cots.filter(x=>x.vendedorId===de)){const x=clone(q);x.vendedorId=vid;x.vendedorNome=nome;x.dispositivo='transferida';x.atualizado=agora;x.hist=[...(q.hist||[]),{em:agora,por:me||null,acao:'Carteira transferida de '+(v?.nome||'')+' para '+nome}];await db.doc('cotacoes/'+q.id).set(x);n++}
- let c=0;for(const k of clis.filter(x=>x.vendedorId===de)){await db.doc('clientes/'+k.id).set({...k,vendedorId:vid});c++}
+ let c=0;if(!window.__BV)for(const k of clis.filter(x=>x.vendedorId===de)){await db.doc('clientes/'+k.id).set({...k,vendedorId:vid});c++}
  return {n,c,nome}}
 const slug=t=>norm(t).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 async function salvarArq(nome,obj){
@@ -844,7 +847,7 @@ async function importarArqs(files){
     const nome=up(q.vendedorNome||'VENDEDOR'),vid='ext-'+slug(nome);
     if(!vend[vid])await db.doc('vendedores/'+vid).set({id:vid,nome,externo:true,atualizado:new Date().toISOString()});
     let c=clis.find(x=>norm(x.nome)===norm(q.clienteNome));
-    if(!c){c={id:uid('c'),nome:up(q.clienteNome),tel:q.tel||'',cidade:'',fazenda:'',email:'',vendedorId:vid,criado:new Date().toISOString()};await db.doc('clientes/'+c.id).set(c)}
+    if(!c&&!window.__BV){c={id:uid('c'),nome:up(q.clienteNome),tel:q.tel||'',cidade:'',fazenda:'',email:'',vendedorId:vid,criado:new Date().toISOString()};await db.doc('clientes/'+c.id).set(c)}if(!c)c={id:''};
     const n={...q,clienteId:c.id,vendedorId:vid,origem:'arquivo',hist:[...(q.hist||[]),{em:new Date().toISOString(),por:me||null,acao:'Arquivo do vendedor importado'}],atualizado:new Date().toISOString()};
     delete n.vendedorNome;await db.doc('cotacoes/'+q.id).set(clone(n));
    }
@@ -1162,7 +1165,7 @@ async function expCli(b){const dl=await window.claude?.use?.('downloads');if(!dl
  const buf=await wb.xlsx.writeBuffer();await dl.save({filename:'BASE_DE_CLIENTES_LEMA_'+hoje().split('-').reverse().join('-')+'.xlsx',data:new Uint8Array(buf)});aviso('Base de clientes baixada: '+clis.length+' cliente(s).')
  }catch(e){aviso(e&&e.code==='declined'?'Download cancelado.':'Não foi possível baixar agora.')}finally{if(b)b.disabled=false}}
 let cartT=null;
-function cartAgenda(ja){if(!gest()||!NUV||!NUV.carteira)return;clearTimeout(cartT);cartT=setTimeout(pubCart,ja?300:2500)}
+function cartAgenda(ja){if(window.__BV||!gest()||!NUV||!NUV.carteira)return;clearTimeout(cartT);cartT=setTimeout(pubCart,ja?300:2500)}
 function pubCart(){if(!gest()||!NUV||!NUV.carteira)return;let H={};try{H=JSON.parse(localStorage.getItem('lema-cart-h')||'{}')}catch(_){}
  const regs=[],ver=new Date().toISOString();
  for(const v of Object.values(vinf)){if(!v||!v.id||!v.nome)continue;const C=v.excluido?[]:clis.filter(c=>c.vendedorId===v.id).map(c=>{const x={...c};delete x.cart;return x}).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
@@ -1245,7 +1248,7 @@ if((LOCAL||LOCALG)&&!window.claude){
  const cb={},keep=()=>{try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
  const emit=n=>(cb[n]||[]).forEach(f=>f({docs:Object.entries(st).filter(([k])=>k.split('/')[0]===n).map(([k,v])=>({id:k.split('/')[1],data:()=>v}))}));
  const NV=D.nuvem&&D.nuvem.url?{...D.nuvem}:null;let puxando=false,enviando=false;
- const FB=!!(NV&&NV.fb&&window.FBX);let fbNome='',gT=null;const ctxFB=()=>({papel:LOCALG?'gestor':'vend',nome:fbNome||vend[me]||''});if(FB&&LOCALG&&FBX.logado()&&st._chave==='fb')NV.chave='fb';if(FB&&!st._fbIni){st._ds='';st._fbIni=1;if(!LOCALG&&st._chave&&!FBX.logado())delete st._chave;keep()}
+ const FB=!!(NV&&NV.fb&&window.FBX);window.__BV=FB;let fbNome='',gT=null;const ctxFB=()=>({papel:LOCALG?'gestor':'vend',nome:fbNome||vend[me]||''});if(FB&&LOCALG&&FBX.logado()&&st._chave==='fb')NV.chave='fb';if(FB&&!st._fbIni){st._ds='';st._fbIni=1;if(!LOCALG&&st._chave&&!FBX.logado())delete st._chave;keep()}
  const gMarca=p=>{if(!FB||!LOCALG||puxando||!FBX.GK.test(p))return;st._gPend=1;clearTimeout(gT);gT=setTimeout(()=>NUV&&NUV.enviar(),2500)};
  if(NV&&!NV.chave&&st._chave)NV.chave=st._chave;
  if(NV){if(!st._dev)st._dev=Math.random().toString(36).slice(2,10)+Date.now().toString(36);st._fila=st._fila||{};
@@ -1345,6 +1348,11 @@ if((LOCAL||LOCALG)&&!window.claude){
       for(const t of Object.keys(TB)){const L=TB[t],ver=L.map(q=>q.versao).sort().pop(),G=L.filter(q=>q.versao===ver);if(!G.length||G.length!==G[0].partes){incompleto=true;continue}if(ver===st._tabV[t])continue;
        const P=G.sort((a,b)=>a.parte-b.parte).flatMap(q=>q.P);for(const kk of Object.keys(st))if(kk.startsWith('produtos/')&&tabDe(st[kk])===t)delete st[kk];P.forEach(x=>st['produtos/'+x.id]=x);
        st._tabP[t]=P;st._tabV[t]=ver;st._tabC=G[0].C;st['config/geral']={...(st['config/geral']||{}),...G[0].C};tabNova=true}}
+     if(Array.isArray(j.clientesBase)){const VN={};for(const kk of Object.keys(st))if(kk.startsWith('vendedores/')&&st[kk]&&st[kk].nome)VN[up(st[kk].nome)]=st[kk].id;
+      for(const kk of Object.keys(st))if(kk.startsWith('clientes/'))delete st[kk];
+      for(const d of j.clientesBase){if(!d||!d.id)continue;const vn=up(d.vendedorNome||'');const P=(d.fazendas||[]).map(f=>({nome:up(f.nome||''),ie:f.ie||'',sit:up(f.posse||''),end:'',cidade:up(f.cidade||'')}));const e=d.endereco||{};
+       st['clientes/'+d.id]={id:d.id,nome:up(d.nome||''),doc:d.doc||'',tel:fTel(d.tel||''),email:d.email||'',contato:up(d.contato?.nome||''),telCont:d.contato?.tel||'',endereco:up(e.logradouro||''),bairro:up(e.bairro||''),cidade:up(d.cidade||e.municipio||''),uf:up(d.uf||e.uf||''),cep:e.cep||'',props:P,fazenda:P.map(p=>p.nome).filter(Boolean).join(' / '),vendedorId:LOCAL?me:(VN[vn]||(vn?'ext-'+slug(vn):null)),vendedorNome:vn,origem:'visitas'}}
+      st._lccN=j.clientesBase.length}
      }finally{puxando=false}
      if(j.agora&&!incompleto&&!zerou)st._ds=new Date(Date.parse(j.agora)-120000).toISOString();if(zerou)st._ds='';this._busy=false;
      st._busca=new Date().toISOString();keep();['cotacoes','clientes','vendedores'].concat(tabNova?['produtos','config']:[]).forEach(emit);this.status();
@@ -1398,6 +1406,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 29/12 16:56 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 30/12 07:57 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
