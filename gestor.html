@@ -546,7 +546,7 @@ function itHTML(it,i,dis){const u=esc(it.un||'un.'),pd=dis||(!gest()&&prod(it.pi
  <div class="g4" style="grid-template-columns:repeat(${nm(ed.area)>0?4:3},minmax(0,1fr))">${nm(ed.area)>0?`<label>Dose (${u}/ha)<input data-i="${i}" data-k="dose" inputmode="decimal" ${dis} value="${esc(it.dose||'')}"></label>`:''}<label>Volume (${u})${embN(prod(it.pid))?` · emb. ${esc(embTx(prod(it.pid)))}`:''}<input data-i="${i}" data-k="qtd" inputmode="decimal" ${dis} value="${esc(it.qtd)}"></label>
  <label>Preço lista<input data-lista="${i}" disabled value="${tb>0?esc(brl(tb)):''}"></label>
  <label>Preço final<input data-i="${i}" data-k="preco" data-rs inputmode="decimal" ${pd} value="${nm(it.preco)>0?esc(brl(nm(it.preco))):''}"></label></div>
- <div class="inf" data-inf="${i}"></div><p class="hint" data-w="${i}"></p></div>`}
+ <div class="inf" data-inf="${i}"></div>${!gest()&&prod(it.pid)?.semDesc?'<p class="hint sdH">Produto sem desconto do vendedor: vale o preço da tabela. Se precisar de desconto, grave e toque em “Enviar ao gestor”.</p>':''}<p class="hint" data-w="${i}"></p></div>`}
 let sel=new Set(),pq='';
 function drawPick(){
  const q=norm(pq),L=prods.filter(p=>p.ativo!==false&&isSem(p)===pkSem&&(!q||norm(p.nome+' '+(p.pa||'')+' '+p.cat).includes(q)));
@@ -1401,6 +1401,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 30/12 07:57 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 30/12 15:33 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
