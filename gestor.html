@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1"><script>if(/iPhone|iPad|iPod/.test(navigator.userAgent))document.querySelector('meta[name=viewport]').setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1')</script>
 <title>Cotação LEMA · Gestor</title>
 <meta name="claude:search" content="Programa de cotação de produtos agrícolas para produtores rurais. O vendedor escolhe o produtor, os produtos, o volume e o prazo de pagamento de cada produto, vê o preço de tabela corrigido pelo prazo e envia a cotação pelo WhatsApp; desconto acima do limite vai antes para o gestor aprovar por e-mail. Na tela do vendedor aparecem só a marca e o botão de nova cotação. Tem cadastro de clientes e da tabela de preços por prazo, com custo e margem só para o gestor, painel de cotações com retorno a cobrar e fechamento. Visual verde e amarelo com a marca no topo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -116,7 +116,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 .its{display:grid;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}.its:empty{display:none}
 .it{background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px;display:grid;gap:6px}.it:last-child{border-bottom:0}
 .it.bad{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
-.it .g4{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}.it .hint:empty,.it .inf:empty{display:none}
+.it .g4{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:700px){.it .g4{gap:5px;align-items:end}.it .g4.g4c{grid-template-columns:.8fr 1.2fr .6fr 1.2fr!important}.it .g4.g4d{grid-template-columns:.65fr .75fr 1.15fr .55fr 1.15fr!important}.it .g4 label{font-size:11px;line-height:1.2}.it .g4 input{font-size:13px;padding:5px 5px;min-height:38px;letter-spacing:-.3px}}.it .hint:empty,.it .inf:empty{display:none}
 
 .it .inf{font-size:13px;color:var(--mut)}
 .it .nmr{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:17px}
@@ -546,9 +546,9 @@ const r50=(it,v)=>{const p=prod(it.pid),t=tabV(p,it.venc);v=nm(v);if(gest()||!p|
 const dSet=(i,it)=>{const x=document.querySelector(`[data-i="${i}"][data-k="desc"]`);if(x&&document.activeElement!==x)x.value=nm(it.preco)>0?fN(desc(it)):''};
 function itHTML(it,i,dis){const u=esc(it.un||'un.'),pd=dis||(!gest()&&prod(it.pid)?.semDesc)?'disabled':'',tb=tabV(prod(it.pid),it.venc);return `<div class="it" data-it="${i}">
  <div class="nmr"><b>${esc(it.prod||prod(it.pid)?.nome||'')}</b>${!dis?`<button type="button" class="del x" data-rm="${i}" aria-label="Remover ${esc(it.prod)}">✕</button>`:''}</div>
- <div class="g4" style="grid-template-columns:repeat(${nm(ed.area)>0?5:4},minmax(0,1fr))">${nm(ed.area)>0?`<label>Dose (${u}/ha)<input data-i="${i}" data-k="dose" inputmode="decimal" ${dis} value="${esc(it.dose||'')}"></label>`:''}<label>Volume (${u})${embN(prod(it.pid))?` · emb. ${esc(embTx(prod(it.pid)))}`:''}<input data-i="${i}" data-k="qtd" inputmode="decimal" ${dis} value="${esc(it.qtd)}"></label>
+ <div class="g4 ${nm(ed.area)>0?'g4d':'g4c'}" style="grid-template-columns:repeat(${nm(ed.area)>0?5:4},minmax(0,1fr))">${nm(ed.area)>0?`<label>Dose (${u}/ha)<input data-i="${i}" data-k="dose" inputmode="decimal" ${dis} value="${esc(it.dose||'')}"></label>`:''}<label>Volume (${u})${embN(prod(it.pid))?` · emb. ${esc(embTx(prod(it.pid)))}`:''}<input data-i="${i}" data-k="qtd" inputmode="decimal" ${dis} value="${esc(it.qtd)}"></label>
  <label>Preço lista<input data-lista="${i}" disabled value="${tb>0?esc(brl(tb)):''}"></label>
- <label>Desconto (%)<input data-i="${i}" data-k="desc" inputmode="decimal" ${pd} value="${nm(it.preco)>0&&tb>0?esc(fN(desc(it))):''}"></label>
+ <label>Desc. (%)<input data-i="${i}" data-k="desc" inputmode="decimal" ${pd} value="${nm(it.preco)>0&&tb>0?esc(fN(desc(it))):''}"></label>
  <label>Preço final<input data-i="${i}" data-k="preco" data-rs inputmode="decimal" ${pd} value="${nm(it.preco)>0?esc(brl(nm(it.preco))):''}"></label></div>
  <div class="inf" data-inf="${i}"></div>${!gest()&&prod(it.pid)?.semDesc?'<p class="hint sdH">Produto sem desconto do vendedor: vale o preço da tabela. Se precisar de desconto, grave e toque em “Enviar ao gestor”.</p>':''}<p class="hint" data-w="${i}"></p></div>`}
 let sel=new Set(),pq='';
@@ -1408,6 +1408,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 11:29 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 11:47 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
