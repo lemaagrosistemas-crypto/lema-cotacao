@@ -542,10 +542,13 @@ function drawEd(){
  calc();
 }
 const pMin=it=>{const p=prod(it.pid),t=tabV(p,it.venc);if(!p||!(t>0))return 0;if(gest())return 0;let m=p.semDesc?t:Math.ceil(t*(1-dMi(it)/100)*100-1e-6)/100;if(nm(it.precoAprov)>0&&it.aprovVenc===it.venc)m=Math.min(m,nm(it.precoAprov));return m};
+const r50=(it,v)=>{const p=prod(it.pid),t=tabV(p,it.venc);v=nm(v);if(gest()||!p||!(t>0)||!(v>0))return v;if(v>=t-1e-9)return t;const ap=nm(it.precoAprov)>0&&it.aprovVenc===it.venc?nm(it.precoAprov):0;if(ap&&Math.abs(v-ap)<0.005)return ap;let r=Math.round(v*2+1e-9)/2;const mn=pMin(it);if(r<mn-1e-9){r=Math.ceil(mn*2-1e-9)/2;if(r-mn>0.25+1e-9)r=Math.ceil(mn*10-1e-9)/10}if(r>=t-1e-9)return t;return r};
+const dSet=(i,it)=>{const x=document.querySelector(`[data-i="${i}"][data-k="desc"]`);if(x&&document.activeElement!==x)x.value=nm(it.preco)>0?fN(desc(it)):''};
 function itHTML(it,i,dis){const u=esc(it.un||'un.'),pd=dis||(!gest()&&prod(it.pid)?.semDesc)?'disabled':'',tb=tabV(prod(it.pid),it.venc);return `<div class="it" data-it="${i}">
  <div class="nmr"><b>${esc(it.prod||prod(it.pid)?.nome||'')}</b>${!dis?`<button type="button" class="del x" data-rm="${i}" aria-label="Remover ${esc(it.prod)}">✕</button>`:''}</div>
- <div class="g4" style="grid-template-columns:repeat(${nm(ed.area)>0?4:3},minmax(0,1fr))">${nm(ed.area)>0?`<label>Dose (${u}/ha)<input data-i="${i}" data-k="dose" inputmode="decimal" ${dis} value="${esc(it.dose||'')}"></label>`:''}<label>Volume (${u})${embN(prod(it.pid))?` · emb. ${esc(embTx(prod(it.pid)))}`:''}<input data-i="${i}" data-k="qtd" inputmode="decimal" ${dis} value="${esc(it.qtd)}"></label>
+ <div class="g4" style="grid-template-columns:repeat(${nm(ed.area)>0?5:4},minmax(0,1fr))">${nm(ed.area)>0?`<label>Dose (${u}/ha)<input data-i="${i}" data-k="dose" inputmode="decimal" ${dis} value="${esc(it.dose||'')}"></label>`:''}<label>Volume (${u})${embN(prod(it.pid))?` · emb. ${esc(embTx(prod(it.pid)))}`:''}<input data-i="${i}" data-k="qtd" inputmode="decimal" ${dis} value="${esc(it.qtd)}"></label>
  <label>Preço lista<input data-lista="${i}" disabled value="${tb>0?esc(brl(tb)):''}"></label>
+ <label>Desconto (%)<input data-i="${i}" data-k="desc" inputmode="decimal" ${pd} value="${nm(it.preco)>0&&tb>0?esc(fN(desc(it))):''}"></label>
  <label>Preço final<input data-i="${i}" data-k="preco" data-rs inputmode="decimal" ${pd} value="${nm(it.preco)>0?esc(brl(nm(it.preco))):''}"></label></div>
  <div class="inf" data-inf="${i}"></div>${!gest()&&prod(it.pid)?.semDesc?'<p class="hint sdH">Produto sem desconto do vendedor: vale o preço da tabela. Se precisar de desconto, grave e toque em “Enviar ao gestor”.</p>':''}<p class="hint" data-w="${i}"></p></div>`}
 let sel=new Set(),pq='';
@@ -677,14 +680,14 @@ $('#vEd').addEventListener('focusout',e=>{if(e.target.id==='eCli')setTimeout(()=
 $('#vEd').addEventListener('change',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(t.dataset)delete t.dataset.dirty;
  if(t.id==='eMot'&&t.value){salvar('perdida','Perdida: '+t.value,{motivo:t.value,fechada:hoje()}).then(ok=>{if(ok){drawEd();aviso('Cotação marcada como perdida')}});return}
  if(t.id==='eArea'){sync();ed.area=t.value;if(nm(ed.area)>0)ed.itens.forEach(it=>{if(nm(it.dose)>0)it.qtd=vIn(volDose(it))});drawEd();return}
- if(t.id==='eVenc'){ed.venc=t.value;ed.itens.forEach((it,j)=>{it.venc=t.value;const p=prod(it.pid);if(p){it.preco=vIn(tabV(p,it.venc)*(1-nm(it.desc)/100));const x=document.querySelector(`[data-i="${j}"][data-k="preco"]`);if(x)x.value=brl(nm(it.preco));const l=document.querySelector(`[data-lista="${j}"]`);if(l)l.value=brl(tabV(p,it.venc))}});calc();return}
+ if(t.id==='eVenc'){ed.venc=t.value;ed.itens.forEach((it,j)=>{it.venc=t.value;const p=prod(it.pid);if(p){it.preco=vIn(r50(it,tabV(p,it.venc)*(1-nm(it.desc)/100)));const x=document.querySelector(`[data-i="${j}"][data-k="preco"]`);if(x)x.value=brl(nm(it.preco));dSet(j,it);const l=document.querySelector(`[data-lista="${j}"]`);if(l)l.value=brl(tabV(p,it.venc))}});calc();return}
  if(k===undefined)return;const it=ed.itens[i];if(!it)return;
  if(k==='pid'){const p=prod(t.value);it.pid=t.value;it.prod=p?p.nome:'';it.un=p?p.un:'';it.desc='0';it.preco=p?vIn(tabV(p,it.venc)):'';delete it.precoAprov;drawItem(i)}
- else if(k==='venc'){it.venc=t.value;const p=prod(it.pid);if(p){it.preco=vIn(tabV(p,it.venc)*(1-nm(it.desc)/100));const x=document.querySelector(`[data-i="${i}"][data-k="preco"]`);if(x)x.value=brl(nm(it.preco))}}
+ else if(k==='venc'){it.venc=t.value;const p=prod(it.pid);if(p){it.preco=vIn(r50(it,tabV(p,it.venc)*(1-nm(it.desc)/100)));const x=document.querySelector(`[data-i="${i}"][data-k="preco"]`);if(x)x.value=brl(nm(it.preco));dSet(i,it)}}
  else if(k==='dose'){it.dose=t.value;if(nm(it.dose)>0&&nm(ed.area)>0){it.qtd=vIn(volDose(it));const x=document.querySelector(`[data-i="${i}"][data-k="qtd"]`);if(x)x.value=it.qtd}}
  else if(k==='qtd'){const e=embN(prod(it.pid)),q=nm(t.value);if(e&&q>0){const n=Math.round(q/e*1e6)/1e6;if(Math.abs(n-Math.round(n))>1e-6){const v=r2(Math.ceil(n)*e);t.value=vIn(v);aviso(`O volume precisa ser múltiplo da embalagem (${fN(e)} ${it.un}). Ajustado para ${fN(v)} ${it.un}.`)}}it.qtd=t.value}
- else if(k==='desc'){if(!gest()){const mx=prod(it.pid)?.semDesc?0:Math.max(dMi(it),nm(it.precoAprov)>0&&it.aprovVenc===it.venc?Math.round((1-nm(it.precoAprov)/tabV(prod(it.pid),it.venc))*1000)/10:0);if(nm(t.value)>mx+1e-9){t.value=vIn(mx);aviso(mx?`Desconto máximo: ${fN(mx)}%. Para mais, grave e toque em “Enviar ao gestor”.`:'Este produto não tem desconto.')}if(nm(t.value)<0)t.value='0'}it.desc=t.value;const p=prod(it.pid);if(p){it.preco=vIn(tabV(p,it.venc)*(1-nm(t.value)/100));const x=document.querySelector(`[data-i="${i}"][data-k="preco"]`);if(x)x.value=brl(nm(it.preco))}}
- else if(k==='preco'){const p=prod(it.pid);if(!gest()){if(!p)return;const tb=tabV(p,it.venc),mn=pMin(it),v=nm(t.value);if(!(v>0)){t.value=vIn(tb);aviso('Preço de lista: '+brl(tb)+'.')}else if(v<mn-1e-9){t.value=vIn(mn);aviso(p.semDesc?'Este produto não tem desconto. Preço: '+brl(mn)+'.':'Preço final mínimo para este produto: '+brl(mn)+'. Para baixar mais, grave e toque em “Enviar ao gestor”.')}}it.preco=vIn(nm(t.value));t.value=brl(nm(it.preco));it.desc=vIn(desc(it))}
+ else if(k==='desc'){if(!gest()){const mx=prod(it.pid)?.semDesc?0:Math.max(dMi(it),nm(it.precoAprov)>0&&it.aprovVenc===it.venc?Math.round((1-nm(it.precoAprov)/tabV(prod(it.pid),it.venc))*1000)/10:0);if(nm(t.value)>mx+1e-9){t.value=vIn(mx);aviso(mx?`Desconto máximo: ${fN(mx)}%. Para mais, grave e toque em “Enviar ao gestor”.`:'Este produto não tem desconto.')}if(nm(t.value)<0)t.value='0'}const p=prod(it.pid);if(p){it.preco=vIn(r50(it,tabV(p,it.venc)*(1-nm(t.value)/100)));it.desc=vIn(desc(it));t.value=fN(desc(it));const x=document.querySelector(`[data-i="${i}"][data-k="preco"]`);if(x)x.value=brl(nm(it.preco))}else it.desc=t.value}
+ else if(k==='preco'){const p=prod(it.pid);if(!gest()){if(!p)return;const tb=tabV(p,it.venc),mn=pMin(it),v=nm(t.value);if(!(v>0)){t.value=vIn(tb);aviso('Preço de lista: '+brl(tb)+'.')}else if(v<mn-1e-9){t.value=vIn(mn);aviso(p.semDesc?'Este produto não tem desconto. Preço: '+brl(mn)+'.':'Preço final mínimo para este produto: '+brl(r50(it,mn))+'. Para baixar mais, grave e toque em “Enviar ao gestor”.')}}it.preco=vIn(r50(it,nm(t.value)));t.value=brl(nm(it.preco));it.desc=vIn(desc(it));dSet(i,it)}
  calc();
 });
 function drawItem(i){const el=document.querySelector(`[data-it="${i}"]`);if(!el)return;const d=document.createElement('div');d.innerHTML=itHTML(ed.itens[i],i,trava()?'disabled':'');el.replaceWith(d.firstElementChild)}
@@ -1405,6 +1408,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 10:59 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 11:23 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
