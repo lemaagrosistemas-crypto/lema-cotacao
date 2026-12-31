@@ -542,7 +542,7 @@ function drawEd(){
  calc();
 }
 const pMin=it=>{const p=prod(it.pid),t=tabV(p,it.venc);if(!p||!(t>0))return 0;if(gest())return 0;let m=p.semDesc?t:Math.ceil(t*(1-dMi(it)/100)*100-1e-6)/100;if(nm(it.precoAprov)>0&&it.aprovVenc===it.venc)m=Math.min(m,nm(it.precoAprov));return m};
-const r50=(it,v)=>{const p=prod(it.pid),t=tabV(p,it.venc);v=nm(v);if(gest()||!p||!(t>0)||!(v>0))return v;if(v>=t-1e-9)return t;const ap=nm(it.precoAprov)>0&&it.aprovVenc===it.venc?nm(it.precoAprov):0;if(ap&&Math.abs(v-ap)<0.005)return ap;let r=Math.round(v*2+1e-9)/2;const mn=pMin(it);if(r<mn-1e-9){r=Math.ceil(mn*2-1e-9)/2;if(r-mn>0.25+1e-9)r=Math.ceil(mn*10-1e-9)/10}if(r>=t-1e-9)return t;return r};
+const r50=(it,v)=>{const p=prod(it.pid),t=tabV(p,it.venc);v=nm(v);if(gest()||!p||!(t>0)||!(v>0))return v;if(v>=t-1e-9)return t;const ap=nm(it.precoAprov)>0&&it.aprovVenc===it.venc?nm(it.precoAprov):0;if(ap&&Math.abs(v-ap)<0.005)return ap;let r=Math.round(v*2+1e-9)/2;const mn=pMin(it);if(r<mn-1e-9)r=Math.ceil(mn*2-1e-9)/2;if(r>=t-1e-9)return t;return r};
 const dSet=(i,it)=>{const x=document.querySelector(`[data-i="${i}"][data-k="desc"]`);if(x&&document.activeElement!==x)x.value=nm(it.preco)>0?fN(desc(it)):''};
 function itHTML(it,i,dis){const u=esc(it.un||'un.'),pd=dis||(!gest()&&prod(it.pid)?.semDesc)?'disabled':'',tb=tabV(prod(it.pid),it.venc);return `<div class="it" data-it="${i}">
  <div class="nmr"><b>${esc(it.prod||prod(it.pid)?.nome||'')}</b>${!dis?`<button type="button" class="del x" data-rm="${i}" aria-label="Remover ${esc(it.prod)}">✕</button>`:''}</div>
@@ -1408,6 +1408,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 11:23 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 11:29 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
