@@ -564,7 +564,9 @@ function drawPick(){
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='ceI'){e.preventDefault();e.target.blur();$('[data-ceok]')?.click();return}if(e.key==='Escape'&&$('#ePick')?.innerHTML){$('#ePick').innerHTML='';document.body.classList.remove('pko')}});
 $('#vEd').addEventListener('input',e=>{if(e.target.id==='pkQ'){pq=e.target.value;drawPick();const x=$('#pkQ');x.focus();x.setSelectionRange(x.value.length,x.value.length)}});
 $('#vEd').addEventListener('change',e=>{if(e.target.id==='eFaz'&&ed){const c=clis.find(x=>x.id===ed.clienteId),p=c&&c.props?c.props[+e.target.value]:null;ed.fazenda=p?p.nome:'';ed.ie=p?p.ie||'':'';ed.sitFaz=p?p.sit||'':'';ed.endFaz=p?p.end||'':'';return}const id=e.target.dataset.sel;if(!id)return;e.target.checked?sel.add(id):sel.delete(id);e.target.closest('label').classList.toggle('on',e.target.checked);$('#pkOk').textContent=`Adicionar ${sel.size||''} produto(s)`});
-function sync(){const v=id=>document.getElementById(id);if(!ed||!v('eCli'))return;{const ae=document.activeElement,box=v('vEd');if(ae&&box&&box.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.dataset&&ae.dataset.k)ae.blur()}ed.clienteNome=up(v('eCli').value);ed.tel=v('eTel').value;ed.data=isoBR(v('eData').value)||ed.data;ed.valid=isoBR(v('eValid').value)||ed.valid;ed.retorno=isoBR(v('eRet').value)||ed.retorno;ed.obs=v('eObs').value}
+function cmtIt(){document.querySelectorAll('#vEd [data-dirty]').forEach(x=>{x.dispatchEvent(new Event('change',{bubbles:true}))})}
+document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.dirty&&t.closest&&t.closest('#vEd'))setTimeout(()=>{if(t.isConnected&&t.dataset.dirty)t.dispatchEvent(new Event('change',{bubbles:true}))},0)},true);
+function sync(){const v=id=>document.getElementById(id);if(!ed||!v('eCli'))return;cmtIt();ed.clienteNome=up(v('eCli').value);ed.tel=v('eTel').value;ed.data=isoBR(v('eData').value)||ed.data;ed.valid=isoBR(v('eValid').value)||ed.valid;ed.retorno=isoBR(v('eRet').value)||ed.retorno;ed.obs=v('eObs').value}
 function texto(){
  const pz=porPrazo(ed),T=[`*COTAÇÃO LEMA*`,`Produtor: ${ed.clienteNome}`,`Data: ${dBR(ed.data)}`];
  let k=0;for(const x of pz){T.push('',`*Pagamento em ${dBR(x.v)}*`);for(const i of x.its){k++;T.push(`${k}. ${i.prod}`,`   ${fN(nm(i.qtd))} ${i.un} × ${brl(nm(i.preco))} = ${brl(nm(i.qtd)*nm(i.preco))}`)}if(pz.length>1)T.push(`Subtotal: ${brl(x.t)}`)}
@@ -668,7 +670,7 @@ async function salvar(st,acao,extra){
 }
 
 /* ---------- eventos do editor ---------- */
-$('#vEd').addEventListener('input',e=>{const t=e.target;
+$('#vEd').addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.k&&t.dataset.i!==undefined)t.dataset.dirty='1';
  if(t.id==='eCli'){const q=norm(t.value),box=$('#eSug');if(ed.clienteId){ed.clienteId='';cliAplica(null)}{const x=$('#eCliX');if(x)x.innerHTML=window.__BV&&t.value.trim()?`<p class="hint cliFora">Produtor fora da base de clientes. Escolha um nome da lista; se ele não aparecer, peça o cadastro no programa de Visitas.</p>`:''}
   const L=q?meusCli().filter(c=>norm(c.nome).startsWith(q)).slice(0,6):[];
   box.innerHTML=(L.length?(window.__BV?'<p class="hint">Toque no nome do produtor.</p>':'<p class="hint">Já cadastrado? Toque no nome. Se for outro produtor, continue digitando.</p>'):'')+L.map(c=>`<button type="button" tabindex="-1" data-pick="${esc(c.id)}">${esc(c.nome)}<span class="hint">&nbsp;· ${esc(fTel(c.tel)||'sem celular')}${c.cidade?' · '+esc(c.cidade):''}</span></button>`).join('')+(q&&!L.some(c=>norm(c.nome)===q)?(window.__BV?'<p class="hint">Não está na base de clientes. Peça o cadastro no programa de Visitas.</p>':'<p class="hint">Produtor novo: será cadastrado ao gravar.</p>'):'');return}
@@ -677,7 +679,7 @@ $('#vEd').addEventListener('input',e=>{const t=e.target;
 });
 $('#vEd').addEventListener('mousedown',e=>{if(e.target.closest('#eSug'))e.preventDefault()});
 $('#vEd').addEventListener('focusout',e=>{if(e.target.id==='eCli')setTimeout(()=>{const b=$('#eSug');if(b&&!b.contains(document.activeElement))b.innerHTML=''},250)});
-$('#vEd').addEventListener('change',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;
+$('#vEd').addEventListener('change',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(t.dataset)delete t.dataset.dirty;
  if(t.id==='eMot'&&t.value){salvar('perdida','Perdida: '+t.value,{motivo:t.value,fechada:hoje()}).then(ok=>{if(ok){drawEd();aviso('Cotação marcada como perdida')}});return}
  if(t.id==='eArea'){sync();ed.area=t.value;if(nm(ed.area)>0)ed.itens.forEach(it=>{if(nm(it.dose)>0)it.qtd=vIn(volDose(it))});drawEd();return}
  if(t.id==='eVenc'){ed.venc=t.value;ed.itens.forEach((it,j)=>{it.venc=t.value;const p=prod(it.pid);if(p){it.preco=vIn(tabV(p,it.venc)*(1-nm(it.desc)/100));const x=document.querySelector(`[data-i="${j}"][data-k="preco"]`);if(x)x.value=brl(nm(it.preco));const l=document.querySelector(`[data-lista="${j}"]`);if(l)l.value=brl(tabV(p,it.venc))}});calc();return}
@@ -691,7 +693,7 @@ $('#vEd').addEventListener('change',e=>{const t=e.target,i=+t.dataset.i,k=t.data
  calc();
 });
 function drawItem(i){const el=document.querySelector(`[data-it="${i}"]`);if(!el)return;const d=document.createElement('div');d.innerHTML=itHTML(ed.itens[i],i,trava()?'disabled':'');el.replaceWith(d.firstElementChild)}
-$('#vEd').addEventListener('click',async e=>{const b=e.target.closest('button,a');if(!b)return;{const ae=document.activeElement;if(ae&&ae!==b&&$('#vEd').contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.dataset&&ae.dataset.k)ae.blur()}
+$('#vEd').addEventListener('click',async e=>{const b=e.target.closest('button,a');if(!b)return;cmtIt();
  if(b.id!=='eDel'&&arm){arm=null}
  if(b.dataset.pick){const c=clis.find(x=>x.id===b.dataset.pick);if(c){ed.clienteId=c.id;ed.clienteNome=c.nome;ed.tel=fTel(c.tel);cliAplica(c);$('#eCli').value=c.nome;$('#eTel').value=ed.tel;$('#eSug').innerHTML='';const x=$('#eCliX');if(x)x.innerHTML=cliXHTML(trava()?'disabled':'');calc()}return}
  if(b.id==='eVolta'||b.id==='eVolta2'){document.body.classList.remove('pko');ed=null;show(tab);return}
@@ -1408,6 +1410,6 @@ if(window.claude&&claude.use){
 }else $('#st').textContent='Abra esta página pelo Claude para usar.';
 }
 </script>
-<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 10:48 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<p id="appVer" style="text-align:center;font-size:12px;opacity:.6;margin:24px 0 12px">Versão: 31/12 10:59 · base nova</p><script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>
